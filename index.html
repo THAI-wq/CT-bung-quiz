@@ -24,6 +24,8 @@
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #052e16; }
     .btn-info { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
     .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-clear { background: transparent; border-color: #475569; color: #fca5a5; }
+    .btn-clear:hover { background: #450a0a; border-color: var(--danger); }
     .btn-sm { padding: 5px 10px; font-size: 13px; }
     .btn.active { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
@@ -182,6 +184,7 @@
         <div id="questions-list"></div>
         <div class="card">
           <div id="submit-err" class="alert-err hidden" style="margin-bottom:8px;"></div>
+          <button type="button" id="btn-clear-all" class="btn btn-clear hidden" style="width:100%; margin-bottom:8px;">Xóa toàn bộ bài làm</button>
           <button type="button" id="btn-submit" class="btn btn-primary" style="width:100%; padding:12px; font-size:15px;">Nộp bài &amp; Chấm điểm tự động</button>
         </div>
       </div>
@@ -539,13 +542,16 @@
     if (q.question_type === "mcq") return Boolean(a.selected);
     if (q.question_type === "checklist") {
       const items = (q.options && Array.isArray(q.options.items)) ? q.options.items : [];
-      return items.length > 0 && a.selected && Object.keys(a.selected).length === items.length;
+      return items.length > 0 && a.selected && items.every((it) => Object.prototype.hasOwnProperty.call(a.selected, it.key));
     }
     return false;
   }
 
   function renderQuestions() {
     const box = $("questions-list");
+    const clearAllBtn = $("btn-clear-all");
+    if (clearAllBtn) clearAllBtn.classList.toggle("hidden", Object.keys(state.answers).length === 0);
+
     if (!state.questions.length) {
       box.innerHTML = '<div class="card muted">Ca bệnh này chưa có câu hỏi nào.</div>';
       return;
@@ -567,7 +573,7 @@
           ${hasPin ? `
             <div style="display:flex; gap:6px; margin-top:8px;">
               <button type="button" class="btn btn-sm btn-info" data-goto-slice="${ans.z}" data-q="${esc(q.id)}">Tới lát ${ans.z}</button>
-              <button type="button" class="btn btn-sm" data-clear-q="${esc(q.id)}">Xóa ghim</button>
+              <button type="button" class="btn btn-sm btn-clear" data-clear-q="${esc(q.id)}">Xóa ghim</button>
             </div>` : ""}
         `;
       } else if (q.question_type === "mcq") {
@@ -581,20 +587,41 @@
             <b>${esc(ch.key)}.</b> ${esc(ch.text)}
           </button>
         `).join("");
+        if (ans.selected) {
+          body += `
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <button type="button" class="btn btn-sm btn-clear" data-clear-q="${esc(q.id)}">Xóa lựa chọn</button>
+            </div>`;
+        }
       } else if (q.question_type === "checklist") {
         const items = (q.options && Array.isArray(q.options.items)) ? q.options.items : [];
         const sel = ans.selected || {};
-        body = items.map((it) => `
-          <div class="cl-row">
-            <span style="font-size:14px;">${esc(it.label)}</span>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              ${(it.choices || []).map((ch) => `
-                <button type="button" class="btn btn-sm ${sel[it.key] === ch.value ? "active" : ""}"
-                  data-cl-q="${esc(q.id)}" data-cl-k="${esc(it.key)}" data-cl-v="${esc(ch.value)}">${esc(ch.label)}</button>
-              `).join("")}
+        const hasAny = Object.keys(sel).length > 0;
+        body = items.map((it) => {
+          const itemSelected = Object.prototype.hasOwnProperty.call(sel, it.key);
+          return `
+            <div class="cl-row">
+              <span style="font-size:14px;">${esc(it.label)}</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                ${(it.choices || []).map((ch) => `
+                  <button type="button" class="btn btn-sm ${sel[it.key] === ch.value ? "active" : ""}"
+                    data-cl-q="${esc(q.id)}" data-cl-k="${esc(it.key)}" data-cl-v="${esc(ch.value)}">${esc(ch.label)}</button>
+                `).join("")}
+                ${itemSelected ? `
+                  <button type="button" class="btn btn-sm btn-clear" style="min-width:32px; padding:5px 8px;"
+                    title="Xóa lựa chọn mục này" aria-label="Xóa lựa chọn mục ${esc(it.label)}"
+                    data-clear-cl-q="${esc(q.id)}" data-clear-cl-k="${esc(it.key)}">×</button>
+                ` : ""}
+              </div>
             </div>
-          </div>
-        `).join("");
+          `;
+        }).join("");
+        if (hasAny) {
+          body += `
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <button type="button" class="btn btn-sm btn-clear" data-clear-q="${esc(q.id)}">Xóa tất cả lựa chọn</button>
+            </div>`;
+        }
       }
 
       return `
@@ -626,9 +653,24 @@
     });
     box.querySelectorAll("[data-clear-q]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        state.activeQId = btn.dataset.clearQ;
         delete state.answers[btn.dataset.clearQ];
         renderQuestions();
         renderOverlay();
+      });
+    });
+    box.querySelectorAll("[data-clear-cl-q]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const qid = btn.dataset.clearClQ;
+        const k = btn.dataset.clearClK;
+        state.activeQId = qid;
+        if (state.answers[qid] && state.answers[qid].selected) {
+          delete state.answers[qid].selected[k];
+          if (!Object.keys(state.answers[qid].selected).length) {
+            delete state.answers[qid];
+          }
+        }
+        renderQuestions();
       });
     });
     box.querySelectorAll("[data-mcq-q]").forEach((btn) => {
@@ -715,6 +757,14 @@
 
   $("btn-back-home").addEventListener("click", goHome);
   $("btn-res-home").addEventListener("click", goHome);
+
+  $("btn-clear-all").addEventListener("click", () => {
+    if (!Object.keys(state.answers).length) return;
+    if (!confirm("Xóa toàn bộ câu trả lời (ghim, MCQ, bảng kiểm) để làm lại từ đầu?")) return;
+    state.answers = {};
+    renderQuestions();
+    renderOverlay();
+  });
 
   $("btn-submit").addEventListener("click", async () => {
     const unanswered = state.questions.filter((q) => !isAnswered(q)).length;
