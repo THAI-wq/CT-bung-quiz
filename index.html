@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Thực hành &amp; Lượng giá CT Scan Bụng</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --card: #0b1220; --line: #334155;
+      --text: #f1f5f9; --muted: #94a3b8; --accent: #10b981; --accent2: #38bdf8;
+      --danger: #ef4444; --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    .hidden { display: none !important; }
+    .container { max-width: 960px; margin: 0 auto; padding: 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); gap: 12px; flex-wrap: wrap; }
+    header h1 { margin: 0; font-size: 18px; }
+    .btn { border: 1px solid var(--line); background: #263449; color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; }
+    .btn:hover { filter: brightness(1.1); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #052e16; }
+    .btn-info { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 13px; }
+    .btn.active { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    input[type="text"], input[type="number"] {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--card); color: var(--text); font-size: 15px;
+    }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .case-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); margin-top: 10px; flex-wrap: wrap; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .progress-bar { width: 100%; height: 14px; background: var(--card); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.15s; }
+    /* Exam layout */
+    .exam-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr); gap: 14px; padding: 12px; max-width: 1500px; margin: 0 auto; }
+    @media (max-width: 900px) { .exam-layout { grid-template-columns: 1fr; } }
+    .viewer-box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; position: sticky; top: 10px; align-self: start; }
+    @media (max-width: 900px) { .viewer-box { position: static; } }
+    .toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .toolbar-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .slice-badge { background: var(--card); border: 1px solid var(--line); padding: 5px 10px; border-radius: 8px; font-weight: 700; font-size: 13px; color: var(--accent2); }
+    #viewer-viewport {
+      width: 100%; height: 64vh; min-height: 300px; max-height: 700px;
+      background: #000; border-radius: 8px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; user-select: none; -webkit-user-select: none;
+    }
+    #viewer-stage { position: relative; display: inline-block; line-height: 0; transform-origin: center center; cursor: crosshair; }
+    #viewer-stage.pan-mode { cursor: grab; }
+    #ct-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 64vh; pointer-events: none; }
+    #ct-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent2); }
+    .q-panel { max-height: calc(100vh - 96px); overflow-y: auto; padding-right: 4px; }
+    @media (max-width: 900px) { .q-panel { max-height: none; } }
+    .q-card { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
+    .q-card.active { border-color: var(--accent2); }
+    .q-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-weight: 700; }
+    .tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+    .tag.done { background: #064e3b; border-color: var(--accent); color: #a7f3d0; }
+    .choice-btn { display: block; width: 100%; text-align: left; margin-top: 6px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; font-size: 14px; }
+    .choice-btn.selected { border-color: var(--accent); background: #064e3b; }
+    .cl-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+    .cl-row:first-child { border-top: none; }
+    .score-big { font-size: 36px; font-weight: 800; color: var(--accent); text-align: center; margin: 12px 0; }
+    .alert-err { background: #450a0a; border: 1px solid var(--danger); color: #fecaca; padding: 10px; border-radius: 8px; margin-top: 8px; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; }
+    .ok { color: var(--accent); font-weight: 700; }
+    .bad { color: var(--danger); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CT Scan Bụng — Thực hành &amp; Lượng giá</h1>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <span id="hdr-student" class="muted"></span>
+      <button id="btn-back-home" class="btn btn-sm hidden">Đổi ca bệnh</button>
+      <a href="./admin.html" class="btn btn-sm" style="text-decoration:none;">Giảng viên</a>
+    </div>
+  </header>
+
+  <!-- SCREEN 1: HOME -->
+  <div id="screen-home" class="container">
+    <div class="card">
+      <h2 style="margin-top:0;">Thông tin sinh viên</h2>
+      <div class="grid-2">
+        <div>
+          <label for="inp-mssv">Mã số sinh viên (MSSV) *</label>
+          <input id="inp-mssv" type="text" placeholder="Ví dụ: 2151010123" />
+        </div>
+        <div>
+          <label for="inp-name">Họ và tên *</label>
+          <input id="inp-name" type="text" placeholder="Ví dụ: Nguyễn Văn A" />
+        </div>
+      </div>
+      <div id="home-err" class="alert-err hidden"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">Danh sách ca bệnh đang mở</h2>
+      <div id="cases-list" class="muted">Đang tải danh sách ca bệnh...</div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: PRELOADING -->
+  <div id="screen-loading" class="container hidden">
+    <div class="card" style="text-align:center; padding:32px 16px;">
+      <h2 id="load-title" style="margin-top:0;">Đang tải dữ liệu phim CT...</h2>
+      <p class="muted" id="load-sub">Vui lòng chờ tải đủ các lát cắt để cuộn mượt không bị giật.</p>
+      <div class="progress-bar" style="margin:16px 0;"><div id="load-fill" class="progress-fill"></div></div>
+      <div id="load-text" style="font-weight:700;">0%</div>
+      <div id="load-warn" class="alert-err hidden"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: EXAM VIEWER -->
+  <div id="screen-exam" class="hidden">
+    <div class="exam-layout">
+      <div class="viewer-box">
+        <div class="toolbar">
+          <div class="toolbar-group" id="win-btns"></div>
+          <div class="toolbar-group">
+            <span class="slice-badge" id="slice-badge">Lát 1 / 1</span>
+            <button class="btn btn-sm active" id="mode-mark">Chấm điểm</button>
+            <button class="btn btn-sm" id="mode-pan">Kéo phim</button>
+          </div>
+        </div>
+
+        <div id="viewer-viewport">
+          <div id="viewer-stage">
+            <img id="ct-img" alt="CT axial slice" draggable="false" />
+            <svg id="ct-overlay" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <button class="btn btn-sm" id="slice-prev">−</button>
+          <input type="range" id="slice-slider" min="1" max="1" value="1" />
+          <button class="btn btn-sm" id="slice-next">+</button>
+        </div>
+
+        <div class="toolbar" style="margin-top:8px; margin-bottom:0;">
+          <div class="toolbar-group">
+            <button class="btn btn-sm" id="zoom-out">Thu nhỏ</button>
+            <span class="muted" id="zoom-text">100%</span>
+            <button class="btn btn-sm" id="zoom-in">Phóng to</button>
+            <button class="btn btn-sm" id="zoom-reset">Vừa khung</button>
+          </div>
+          <span class="muted">Lăn chuột hoặc kéo thanh trượt để đổi lát</span>
+        </div>
+      </div>
+
+      <div class="q-panel">
+        <div class="card" id="vignette-card">
+          <h3 id="exam-case-title" style="margin:0 0 6px;"></h3>
+          <div id="exam-vignette" class="muted" style="line-height:1.5;"></div>
+        </div>
+        <div id="questions-list"></div>
+        <div class="card">
+          <div id="submit-err" class="alert-err hidden" style="margin-bottom:8px;"></div>
+          <button id="btn-submit" class="btn btn-primary" style="width:100%; padding:12px; font-size:15px;">Nộp bài &amp; Chấm điểm tự động</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 4: RESULT -->
+  <div id="screen-result" class="container hidden">
+    <div class="card">
+      <h2 style="margin-top:0; text-align:center;">Kết quả lượng giá</h2>
+      <div class="score-big" id="res-score">0 / 0</div>
+      <p id="res-meta" class="muted" style="text-align:center;"></p>
+      <table>
+        <thead><tr><th>Câu</th><th>Kết quả</th><th>Điểm</th></tr></thead>
+        <tbody id="res-tbody"></tbody>
+      </table>
+      <div style="text-align:center; margin-top:16px;">
+        <button id="btn-res-home" class="btn btn-primary">Quay lại danh sách ca bệnh</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const cfg = window.CT_CONFIG || {};
+  if (!cfg.SUPABASE_URL || !cfg.SUPABASE_KEY || cfg.SUPABASE_URL.includes("DAN_PROJECT")) {
+    document.getElementById("cases-list").innerHTML =
+      '<div class="alert-err">Bạn chưa điền SUPABASE_URL và SUPABASE_KEY trong file <b>config.js</b>.</div>';
+    return;
+  }
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
+
+  const WIN_LABELS = { soft_tissue: "Mô mềm", lung: "Phổi (Tìm khí)", bone: "Xương" };
+  const SPATIAL_TYPES = new Set(["circle_range", "box_range", "keyframe_interp"]);
+
+  const state = {
+    studentId: localStorage.getItem("ct_mssv") || "",
+    studentName: localStorage.getItem("ct_name") || "",
+    cases: [],
+    activeCase: null,
+    questions: [],
+    activeQId: null,
+    answers: {},
+    windows: ["soft_tissue"],
+    currentWin: "soft_tissue",
+    currentSlice: 1,
+    imgCache: new Map(),
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    mode: "mark"
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const round2 = (n) => Math.round(n * 100) / 100;
+  const padFile = (z, total) => String(z).padStart(Math.max(3, String(total).length), "0") + ".webp";
+  const imgUrl = (c, w, z) => `${String(c.base_image_url).replace(/\/+$/, "")}/${w}/${padFile(z, c.total_slices)}`;
+
+  $("inp-mssv").value = state.studentId;
+  $("inp-name").value = state.studentName;
+
+  function showScreen(name) {
+    ["screen-home", "screen-loading", "screen-exam", "screen-result"].forEach((id) =>
+      $(id).classList.toggle("hidden", id !== name)
+    );
+    $("btn-back-home").classList.toggle("hidden", name === "screen-home");
+  }
+
+  async function loadCases() {
+    const { data, error } = await sb.from("cases").select("*").order("created_at", { ascending: true });
+    if (error) {
+      $("cases-list").innerHTML = `<div class="alert-err">Lỗi tải danh sách ca: ${esc(error.message)}</div>`;
+      return;
+    }
+    state.cases = data || [];
+    if (!state.cases.length) {
+      $("cases-list").innerHTML = '<p class="muted">Chưa có ca bệnh nào được mở. Giảng viên hãy thêm ca tại trang <b>admin.html</b>.</p>';
+      return;
+    }
+    $("cases-list").innerHTML = state.cases.map((c) => `
+      <div class="case-item">
+        <div>
+          <div style="font-weight:700; font-size:15px;">${esc(c.title)}</div>
+          <div class="muted">${c.total_slices} lát cắt ngang</div>
+        </div>
+        <button class="btn btn-primary" data-start-case="${esc(c.id)}">Bắt đầu</button>
+      </div>
+    `).join("");
+    $("cases-list").querySelectorAll("[data-start-case]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sid = $("inp-mssv").value.trim();
+        const sname = $("inp-name").value.trim();
+        if (!sid || !sname) {
+          $("home-err").textContent = "Vui lòng nhập đầy đủ MSSV và Họ tên trước khi mở ca bệnh.";
+          $("home-err").classList.remove("hidden");
+          return;
+        }
+        $("home-err").classList.add("hidden");
+        state.studentId = sid;
+        state.studentName = sname;
+        localStorage.setItem("ct_mssv", sid);
+        localStorage.setItem("ct_name", sname);
+        $("hdr-student").textContent = `${sname} (${sid})`;
+        const chosen = state.cases.find((x) => x.id === btn.dataset.startCase);
+        if (chosen) startCase(chosen);
+      });
+    });
+  }
+
+  async function preloadImages(c, windows) {
+    state.imgCache.clear();
+    const tasks = [];
+    for (const w of windows) {
+      for (let z = 1; z <= c.total_slices; z++) tasks.push({ w, z, url: imgUrl(c, w, z) });
+    }
+    const total = tasks.length;
+    let done = 0, failed = 0, idx = 0;
+    const update = () => {
+      const pct = total ? Math.round((done / total) * 100) : 100;
+      $("load-fill").style.width = pct + "%";
+      $("load-text").textContent = `${pct}% (${done}/${total} ảnh)`;
+    };
+    update();
+    const worker = async () => {
+      while (idx < tasks.length) {
+        const t = tasks[idx++];
+        await new Promise((resolve) => {
+          const im = new Image();
+          im.decoding = "async";
+          im.onload = () => { state.imgCache.set(`${t.w}:${t.z}`, im.src); done++; update(); resolve(); };
+          im.onerror = () => { failed++; done++; update(); resolve(); };
+          im.src = t.url;
+        });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(12, total) }, worker));
+    return failed;
+  }
+
+  async function startCase(c) {
+    state.activeCase = c;
+    state.windows = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
+    state.currentWin = state.windows[0];
+    state.currentSlice = 1;
+    state.answers = {};
+    state.zoom = 1; state.panX = 0; state.panY = 0;
+    $("submit-err").classList.add("hidden");
+    $("load-warn").classList.add("hidden");
+    $("load-title").textContent = `Đang tải phim: ${c.title}`;
+    showScreen("screen-loading");
+
+    const qRes = await sb.from("questions").select("*").eq("case_id", c.id).order("order_index", { ascending: true });
+    if (qRes.error) {
+      $("load-warn").textContent = "Lỗi tải câu hỏi: " + qRes.error.message;
+      $("load-warn").classList.remove("hidden");
+      return;
+    }
+    state.questions = qRes.data || [];
+    state.activeQId = state.questions.length ? state.questions[0].id : null;
+
+    const failed = await preloadImages(c, state.windows);
+    if (failed > 0) {
+      $("load-warn").textContent = `Lưu ý: Có ${failed} ảnh không tải được. Kiểm tra lại base_image_url và tên file 001.webp.`;
+      $("load-warn").classList.remove("hidden");
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+
+    $("exam-case-title").textContent = c.title;
+    $("exam-vignette").textContent = c.clinical_vignette || "Không có tóm tắt lâm sàng thêm.";
+    $("slice-slider").max = c.total_slices;
+    renderWindowButtons();
+    renderQuestions();
+    applyTransform();
+    setSlice(Math.max(1, Math.min(c.total_slices, Math.round(c.total_slices / 2))));
+    showScreen("screen-exam");
+  }
+
+  function renderWindowButtons() {
+    $("win-btns").innerHTML = state.windows.map((w) =>
+      `<button class="btn btn-sm ${w === state.currentWin ? "active" : ""}" data-win="${esc(w)}">${esc(WIN_LABELS[w] || w)}</button>`
+    ).join("");
+    $("win-btns").querySelectorAll("[data-win]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.currentWin = btn.dataset.win;
+        renderWindowButtons();
+        setSlice(state.currentSlice);
+      });
+    });
+  }
+
+  function setSlice(z) {
+    if (!state.activeCase) return;
+    const total = state.activeCase.total_slices;
+    state.currentSlice = Math.max(1, Math.min(total, Math.round(z)));
+    const src = state.imgCache.get(`${state.currentWin}:${state.currentSlice}`) || imgUrl(state.activeCase, state.currentWin, state.currentSlice);
+    $("ct-img").src = src;
+    $("slice-slider").value = state.currentSlice;
+    $("slice-badge").textContent = `Lát ${state.currentSlice} / ${total}`;
+    renderOverlay();
+  }
+
+  function applyTransform() {
+    $("viewer-stage").style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+    $("zoom-text").textContent = `${Math.round(state.zoom * 100)}%`;
+  }
+
+  function renderOverlay() {
+    const q = state.questions.find((x) => x.id === state.activeQId);
+    const svg = $("ct-overlay");
+    if (!q) { svg.innerHTML = ""; return; }
+    let markup = "";
+    // Reverse pinning marker for MCQ
+    const pin = q.options && q.options.pin;
+    if (q.question_type === "mcq" && pin && Number(pin.z) === state.currentSlice) {
+      const px = Number(pin.x), py = Number(pin.y);
+      markup += `
+        <circle cx="${px}" cy="${py}" r="2.8" fill="none" stroke="#f59e0b" stroke-width="0.9"/>
+        <circle cx="${px}" cy="${py}" r="0.8" fill="#f59e0b"/>
+        <line x1="${px + 2.5}" y1="${py - 2.5}" x2="${Math.min(98, px + 9)}" y2="${Math.max(2, py - 9)}" stroke="#f59e0b" stroke-width="1"/>
+      `;
+    }
+    // Student's saved mark for spatial question
+    const ans = state.answers[q.id];
+    if (SPATIAL_TYPES.has(q.question_type) && ans && Number(ans.z) === state.currentSlice) {
+      const ax = Number(ans.x), ay = Number(ans.y);
+      markup += `
+        <circle cx="${ax}" cy="${ay}" r="2.2" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="0.8"/>
+        <line x1="${ax - 3.8}" y1="${ay}" x2="${ax + 3.8}" y2="${ay}" stroke="#10b981" stroke-width="0.6"/>
+        <line x1="${ax}" y1="${ay - 3.8}" x2="${ax}" y2="${ay + 3.8}" stroke="#10b981" stroke-width="0.6"/>
+      `;
+    }
+    svg.innerHTML = markup;
+  }
+
+  function isAnswered(q) {
+    const a = state.answers[q.id];
+    if (!a) return false;
+    if (SPATIAL_TYPES.has(q.question_type)) return typeof a.x === "number" && typeof a.z === "number";
+    if (q.question_type === "mcq") return Boolean(a.selected);
+    if (q.question_type === "checklist") {
+      const items = (q.options && Array.isArray(q.options.items)) ? q.options.items : [];
+      return items.length > 0 && a.selected && Object.keys(a.selected).length === items.length;
+    }
+    return false;
+  }
+
+  function renderQuestions() {
+    const box = $("questions-list");
+    if (!state.questions.length) {
+      box.innerHTML = '<div class="card muted">Ca bệnh này chưa có câu hỏi nào.</div>';
+      return;
+    }
+    box.innerHTML = state.questions.map((q, idx) => {
+      const active = q.id === state.activeQId;
+      const done = isAnswered(q);
+      const ans = state.answers[q.id] || {};
+      let body = "";
+
+      if (SPATIAL_TYPES.has(q.question_type)) {
+        const hasPin = typeof ans.x === "number";
+        body = `
+          <div class="muted" style="margin-top:6px;">
+            ${hasPin
+              ? `Đã ghim tại <b>lát ${ans.z}</b> (${ans.x}%, ${ans.y}%). Chạm lại lên phim để đổi vị trí.`
+              : `Chọn câu hỏi này và <b>chạm trực tiếp lên vị trí tổn thương</b> trên phim CT.`}
+          </div>
+          ${hasPin ? `
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <button class="btn btn-sm btn-info" data-goto-slice="${ans.z}" data-q="${esc(q.id)}">Tới lát ${ans.z}</button>
+              <button class="btn btn-sm" data-clear-q="${esc(q.id)}">Xóa ghim</button>
+            </div>` : ""}
+        `;
+      } else if (q.question_type === "mcq") {
+        const choices = (q.options && Array.isArray(q.options.choices)) ? q.options.choices : [];
+        const pin = q.options && q.options.pin;
+        if (pin && pin.z) {
+          body += `<button class="btn btn-sm btn-info" style="margin:6px 0;" data-goto-slice="${Number(pin.z)}" data-q="${esc(q.id)}">Xem mũi tên ở lát ${Number(pin.z)}</button>`;
+        }
+        body += choices.map((ch) => `
+          <button class="choice-btn ${ans.selected === ch.key ? "selected" : ""}" data-mcq-q="${esc(q.id)}" data-mcq-val="${esc(ch.key)}">
+            <b>${esc(ch.key)}.</b> ${esc(ch.text)}
+          </button>
+        `).join("");
+      } else if (q.question_type === "checklist") {
+        const items = (q.options && Array.isArray(q.options.items)) ? q.options.items : [];
+        const sel = ans.selected || {};
+        body = items.map((it) => `
+          <div class="cl-row">
+            <span style="font-size:14px;">${esc(it.label)}</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${(it.choices || []).map((ch) => `
+                <button class="btn btn-sm ${sel[it.key] === ch.value ? "active" : ""}"
+                  data-cl-q="${esc(q.id)}" data-cl-k="${esc(it.key)}" data-cl-v="${esc(ch.value)}">${esc(ch.label)}</button>
+              `).join("")}
+            </div>
+          </div>
+        `).join("");
+      }
+
+      return `
+        <div class="q-card ${active ? "active" : ""}" data-select-q="${esc(q.id)}">
+          <div class="q-head">
+            <span>Câu ${idx + 1} <span class="muted">(${q.points} điểm)</span></span>
+            <span class="tag ${done ? "done" : ""}">${done ? "Đã làm" : "Chưa làm"}</span>
+          </div>
+          <div style="font-size:15px; line-height:1.45;">${esc(q.prompt)}</div>
+          ${body}
+        </div>
+      `;
+    }).join("");
+
+    box.querySelectorAll("[data-select-q]").forEach((card) => {
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        state.activeQId = card.dataset.selectQ;
+        renderQuestions();
+        renderOverlay();
+      });
+    });
+    box.querySelectorAll("[data-goto-slice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeQId = btn.dataset.q;
+        setSlice(Number(btn.dataset.gotoSlice));
+        renderQuestions();
+      });
+    });
+    box.querySelectorAll("[data-clear-q]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        delete state.answers[btn.dataset.clearQ];
+        renderQuestions();
+        renderOverlay();
+      });
+    });
+    box.querySelectorAll("[data-mcq-q]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeQId = btn.dataset.mcqQ;
+        state.answers[btn.dataset.mcqQ] = { selected: btn.dataset.mcqVal };
+        renderQuestions();
+        renderOverlay();
+      });
+    });
+    box.querySelectorAll("[data-cl-q]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const qid = btn.dataset.clQ;
+        state.activeQId = qid;
+        if (!state.answers[qid]) state.answers[qid] = { selected: {} };
+        state.answers[qid].selected[btn.dataset.clK] = btn.dataset.clV;
+        renderQuestions();
+      });
+    });
+  }
+
+  // Viewer interactions (mouse + touch)
+  const viewport = $("viewer-viewport");
+  const stage = $("viewer-stage");
+  let dragStart = null;
+
+  function setMode(m) {
+    state.mode = m;
+    $("mode-mark").classList.toggle("active", m === "mark");
+    $("mode-pan").classList.toggle("active", m === "pan");
+    stage.classList.toggle("pan-mode", m === "pan");
+    viewport.style.touchAction = m === "pan" ? "none" : "pan-y";
+  }
+  $("mode-mark").addEventListener("click", () => setMode("mark"));
+  $("mode-pan").addEventListener("click", () => setMode("pan"));
+  setMode("mark");
+
+  viewport.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    if (e.ctrlKey) {
+      state.zoom = Math.max(0.5, Math.min(5, state.zoom * (e.deltaY < 0 ? 1.15 : 0.87)));
+      applyTransform();
+    } else {
+      setSlice(state.currentSlice + (e.deltaY > 0 ? 1 : -1));
+    }
+  }, { passive: false });
+
+  viewport.addEventListener("pointerdown", (e) => {
+    dragStart = { x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY };
+    if (state.mode === "pan") viewport.setPointerCapture(e.pointerId);
+  });
+
+  viewport.addEventListener("pointermove", (e) => {
+    if (!dragStart || state.mode !== "pan") return;
+    state.panX = dragStart.panX + (e.clientX - dragStart.x);
+    state.panY = dragStart.panY + (e.clientY - dragStart.y);
+    applyTransform();
+  });
+
+  viewport.addEventListener("pointerup", (e) => {
+    if (!dragStart) return;
+    const dist = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
+    dragStart = null;
+    if (state.mode === "mark" && dist < 8) {
+      const q = state.questions.find((x) => x.id === state.activeQId);
+      if (!q || !SPATIAL_TYPES.has(q.question_type)) return;
+      const rect = stage.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+      const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+      if (xPct < 0 || xPct > 100 || yPct < 0 || yPct > 100) return;
+      state.answers[q.id] = { x: round2(xPct), y: round2(yPct), z: state.currentSlice };
+      renderQuestions();
+      renderOverlay();
+    }
+  });
+
+  $("slice-slider").addEventListener("input", (e) => setSlice(Number(e.target.value)));
+  $("slice-prev").addEventListener("click", () => setSlice(state.currentSlice - 1));
+  $("slice-next").addEventListener("click", () => setSlice(state.currentSlice + 1));
+  $("zoom-in").addEventListener("click", () => { state.zoom = Math.min(5, state.zoom * 1.25); applyTransform(); });
+  $("zoom-out").addEventListener("click", () => { state.zoom = Math.max(0.5, state.zoom / 1.25); applyTransform(); });
+  $("zoom-reset").addEventListener("click", () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyTransform(); });
+
+  $("btn-back-home").addEventListener("click", () => { showScreen("screen-home"); loadCases(); });
+  $("btn-res-home").addEventListener("click", () => { showScreen("screen-home"); loadCases(); });
+
+  $("btn-submit").addEventListener("click", async () => {
+    const unanswered = state.questions.filter((q) => !isAnswered(q)).length;
+    if (unanswered > 0 && !confirm(`Bạn còn ${unanswered} câu chưa hoàn thành. Vẫn nộp bài?`)) return;
+    $("btn-submit").disabled = true;
+    $("submit-err").classList.add("hidden");
+
+    const { data, error } = await sb.rpc("grade_and_submit_case", {
+      p_student_id: state.studentId,
+      p_student_name: state.studentName,
+      p_case_id: state.activeCase.id,
+      p_answers: state.answers
+    });
+    $("btn-submit").disabled = false;
+
+    if (error) {
+      $("submit-err").textContent = error.message.includes("duplicate") || error.message.includes("unique")
+        ? "MSSV này đã nộp bài cho ca bệnh này rồi."
+        : "Lỗi nộp bài: " + error.message;
+      $("submit-err").classList.remove("hidden");
+      return;
+    }
+
+    $("res-score").textContent = `${data.total_score} / ${data.max_score}`;
+    $("res-meta").textContent = `${state.studentName} (${state.studentId}) — ${state.activeCase.title}`;
+    $("res-tbody").innerHTML = (data.details || []).map((d, i) => `
+      <tr>
+        <td>Câu ${i + 1}</td>
+        <td class="${d.is_correct ? "ok" : "bad"}">${d.is_correct ? "Đúng" : (d.earned > 0 ? "Đúng một phần" : "Sai")}</td>
+        <td>${d.earned} / ${d.max_points}</td>
+      </tr>
+    `).join("");
+    showScreen("screen-result");
+  });
+
+  loadCases();
+})();
+</script>
+</body>
+</html>
