@@ -49,14 +49,20 @@
     #a-img {
       display: block; width: auto; height: auto; max-width: 100%; max-height: 60vh;
       pointer-events: none;
-      transform: scaleY(-1); /* Lật dọc ảnh cho đúng chiều giải phẫu — xóa dòng này nếu đã xuất lại ảnh gốc bằng Python */
+      transform: scaleY(-1); /* Lật dọc ảnh đúng chiều giải phẫu — xóa dòng này nếu đã xuất lại ảnh gốc bằng Python */
     }
     #a-overlay {
       position: absolute; inset: 0; width: 100%; height: 100%;
       pointer-events: none; z-index: 2;
     }
     .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent2); }
+    .slider-row input[type="range"] { flex: 1; height: 32px; accent-color: var(--accent2); touch-action: pan-x; }
+    .slice-nav {
+      min-width: 44px; min-height: 44px; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    }
+    .slice-nav svg { pointer-events: none; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; }
     .muted { color: var(--muted); font-size: 13px; }
@@ -74,7 +80,7 @@
     <h1>Trang Giảng viên — CT Scan Bụng</h1>
     <div style="display:flex; gap:8px; align-items:center;">
       <a href="./index.html" class="btn" style="text-decoration:none;">Trang Sinh viên</a>
-      <button id="btn-logout" class="btn hidden">Đăng xuất</button>
+      <button id="btn-logout" type="button" class="btn hidden">Đăng xuất</button>
     </div>
   </header>
 
@@ -86,7 +92,7 @@
       <input id="login-email" type="email" autocomplete="username" placeholder="giangvien@email.com" />
       <label for="login-pass">Mật khẩu</label>
       <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" />
-      <button id="btn-login" class="btn btn-primary" style="width:100%; margin-top:12px;">Đăng nhập</button>
+      <button id="btn-login" type="button" class="btn btn-primary" style="width:100%; margin-top:12px;">Đăng nhập</button>
       <div id="login-err" class="msg-err hidden"></div>
     </div>
   </div>
@@ -94,9 +100,9 @@
   <!-- DASHBOARD -->
   <div id="view-app" class="container hidden">
     <div class="tabs">
-      <button class="btn active" data-tab="tab-cases">1. Quản lý ca bệnh</button>
-      <button class="btn" data-tab="tab-questions">2. Soạn câu hỏi &amp; Vẽ đáp án</button>
-      <button class="btn" data-tab="tab-scores">3. Bảng điểm &amp; Xuất Excel</button>
+      <button type="button" class="btn active" data-tab="tab-cases">1. Quản lý ca bệnh</button>
+      <button type="button" class="btn" data-tab="tab-questions">2. Soạn câu hỏi &amp; Vẽ đáp án</button>
+      <button type="button" class="btn" data-tab="tab-scores">3. Bảng điểm &amp; Xuất Excel</button>
     </div>
 
     <!-- TAB 1: CASES -->
@@ -123,7 +129,7 @@
           <label><input type="checkbox" class="c-win" value="lung" checked /> lung (Phổi)</label>
           <label><input type="checkbox" class="c-win" value="bone" /> bone (Xương)</label>
         </div>
-        <button id="btn-save-case" class="btn btn-primary" style="margin-top:8px;">Lưu ca bệnh</button>
+        <button id="btn-save-case" type="button" class="btn btn-primary" style="margin-top:8px;">Lưu ca bệnh</button>
         <div id="case-msg"></div>
       </div>
 
@@ -145,7 +151,7 @@
           <label for="q-case-select" style="margin-top:0;">Chọn ca bệnh để soạn câu hỏi</label>
           <select id="q-case-select"></select>
         </div>
-        <button id="btn-q-preload" class="btn btn-info">Tải trước toàn bộ lát</button>
+        <button id="btn-q-preload" type="button" class="btn btn-info">Tải trước toàn bộ lát</button>
         <span id="q-preload-status" class="muted"></span>
       </div>
 
@@ -155,8 +161,8 @@
             <div id="a-win-btns" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
             <div style="display:flex; gap:6px; align-items:center;">
               <span id="a-slice-badge" style="font-weight:700; color:var(--accent2); font-size:13px;">Lát 1 / 1</span>
-              <button class="btn active" id="a-mode-mark">Vẽ/Chọn</button>
-              <button class="btn" id="a-mode-pan">Kéo phim</button>
+              <button type="button" class="btn active" id="a-mode-mark">Vẽ/Chọn</button>
+              <button type="button" class="btn" id="a-mode-pan">Kéo phim</button>
             </div>
           </div>
           <div id="a-viewport">
@@ -166,18 +172,22 @@
             </div>
           </div>
           <div class="slider-row">
-            <button class="btn" id="a-prev">−</button>
+            <button type="button" class="btn slice-nav" id="a-prev" aria-label="Lát trước">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
             <input type="range" id="a-slider" min="1" max="1" value="1" />
-            <button class="btn" id="a-next">+</button>
+            <button type="button" class="btn slice-nav" id="a-next" aria-label="Lát sau">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
           </div>
           <div style="display:flex; justify-content:space-between; gap:6px; margin-top:8px; flex-wrap:wrap; align-items:center;">
             <div style="display:flex; gap:6px; align-items:center;">
-              <button class="btn" id="a-zoom-out">−</button>
+              <button type="button" class="btn" id="a-zoom-out">−</button>
               <span id="a-zoom-text" class="muted">100%</span>
-              <button class="btn" id="a-zoom-in">+</button>
-              <button class="btn" id="a-zoom-reset">Vừa khung</button>
+              <button type="button" class="btn" id="a-zoom-in">+</button>
+              <button type="button" class="btn" id="a-zoom-reset">Vừa khung</button>
             </div>
-            <span id="a-coord-hint" class="muted">Chạm vào phim để lấy tọa độ (x%, y%, lát)</span>
+            <span id="a-coord-hint" class="muted">Nhấn giữ mũi tên để tua nhanh — chạm vào phim để lấy tọa độ</span>
           </div>
         </div>
 
@@ -217,8 +227,8 @@
               <div><label for="cir-zmax">Đến lát (z_max)</label><input id="cir-zmax" type="number" min="1" value="10" /></div>
             </div>
             <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
-              <button class="btn" id="btn-cir-zmin">z_min = lát hiện tại</button>
-              <button class="btn" id="btn-cir-zmax">z_max = lát hiện tại</button>
+              <button type="button" class="btn" id="btn-cir-zmin">z_min = lát hiện tại</button>
+              <button type="button" class="btn" id="btn-cir-zmax">z_max = lát hiện tại</button>
             </div>
           </div>
 
@@ -235,8 +245,8 @@
               <div><label for="box-zmax">Đến lát (z_max)</label><input id="box-zmax" type="number" min="1" value="10" /></div>
             </div>
             <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
-              <button class="btn" id="btn-box-zmin">z_min = lát hiện tại</button>
-              <button class="btn" id="btn-box-zmax">z_max = lát hiện tại</button>
+              <button type="button" class="btn" id="btn-box-zmin">z_min = lát hiện tại</button>
+              <button type="button" class="btn" id="btn-box-zmax">z_max = lát hiện tại</button>
             </div>
           </div>
 
@@ -247,7 +257,7 @@
               <div><label for="kf-y">Y (%)</label><input id="kf-y" type="number" step="0.1" /></div>
               <div><label for="kf-r">Bán kính R (%)</label><input id="kf-r" type="number" step="0.5" value="6" min="1" max="40" /></div>
             </div>
-            <button class="btn btn-info" id="btn-add-kf" style="margin-top:8px;">+ Thêm lát khóa tại lát hiện tại</button>
+            <button type="button" class="btn btn-info" id="btn-add-kf" style="margin-top:8px;">+ Thêm lát khóa tại lát hiện tại</button>
             <div id="kf-list" style="margin-top:8px;"></div>
           </div>
 
@@ -274,13 +284,13 @@
 
           <div id="area-cl" class="hidden" style="margin-top:8px;">
             <div id="cl-items-box"></div>
-            <button class="btn" id="btn-add-cl" style="margin-top:8px;">+ Thêm mục bảng kiểm</button>
+            <button type="button" class="btn" id="btn-add-cl" style="margin-top:8px;">+ Thêm mục bảng kiểm</button>
           </div>
 
           <label for="q-exp">Giải thích (lưu nội bộ sau thi)</label>
           <input id="q-exp" placeholder="Tùy chọn..." />
 
-          <button id="btn-save-q" class="btn btn-primary" style="width:100%; margin-top:12px;">Lưu câu hỏi &amp; đáp án vào Supabase</button>
+          <button id="btn-save-q" type="button" class="btn btn-primary" style="width:100%; margin-top:12px;">Lưu câu hỏi &amp; đáp án vào Supabase</button>
           <div id="q-msg"></div>
         </div>
       </div>
@@ -303,8 +313,8 @@
           <label for="s-case-select" style="margin-top:0;">Lọc theo ca bệnh</label>
           <select id="s-case-select"></select>
         </div>
-        <button id="btn-refresh-scores" class="btn btn-info">Tải lại điểm</button>
-        <button id="btn-export-csv" class="btn btn-primary">Xuất Excel (CSV)</button>
+        <button id="btn-refresh-scores" type="button" class="btn btn-info">Tải lại điểm</button>
+        <button id="btn-export-csv" type="button" class="btn btn-primary">Xuất Excel (CSV)</button>
       </div>
       <div class="card" style="overflow-x:auto;">
         <table>
@@ -361,6 +371,98 @@
     $(elId).innerHTML = `<div class="${ok ? "msg-ok" : "msg-err"}">${esc(text)}</div>`;
   }
 
+  function clearImgCache() {
+    for (const entry of state.imgCache.values()) {
+      if (entry && entry.isBlob && entry.src) URL.revokeObjectURL(entry.src);
+    }
+    state.imgCache.clear();
+  }
+
+  async function loadOneImage(url) {
+    try {
+      const res = await fetch(url, { mode: "cors" });
+      if (res.status === 404 || res.status === 400) return null;
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const blob = await res.blob();
+      return { src: URL.createObjectURL(blob), isBlob: true };
+    } catch (err) {
+      if (err && err.name === "TypeError") {
+        return await new Promise((resolve) => {
+          const im = new Image();
+          im.decoding = "async";
+          im.onload = () => resolve({ src: url, isBlob: false, img: im });
+          im.onerror = () => resolve(null);
+          im.src = url;
+        });
+      }
+      return null;
+    }
+  }
+
+  function bindHold(btnId, delta, getSlice, setSlice) {
+    const btn = $(btnId);
+    if (!btn) return;
+    let timer = null;
+    let ticks = 0;
+    let activePointerId = null;
+
+    const stop = (e) => {
+      if (e && activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+      clearTimeout(timer);
+      timer = null;
+      ticks = 0;
+      if (activePointerId !== null) {
+        try {
+          if (btn.hasPointerCapture && btn.hasPointerCapture(activePointerId)) {
+            btn.releasePointerCapture(activePointerId);
+          }
+        } catch {}
+        activePointerId = null;
+      }
+    };
+
+    const step = () => {
+      const before = getSlice();
+      setSlice(before + delta);
+      if (getSlice() === before) { stop(); return; }
+      ticks++;
+      const delay = ticks < 8 ? 110 : ticks < 20 ? 60 : 35;
+      timer = setTimeout(step, delay);
+    };
+
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      stop();
+      activePointerId = e.pointerId;
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+      const before = getSlice();
+      setSlice(before + delta);
+      if (getSlice() !== before) {
+        timer = setTimeout(step, 260);
+      }
+    });
+
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) =>
+      btn.addEventListener(ev, stop)
+    );
+    btn.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "mouse" && activePointerId !== null) {
+        try {
+          if (!btn.hasPointerCapture || !btn.hasPointerCapture(activePointerId)) stop(e);
+        } catch { stop(e); }
+      }
+    });
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        setSlice(getSlice() + delta);
+      }
+    });
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    window.addEventListener("blur", () => { if (activePointerId !== null) stop(); });
+  }
+
   function formatAuthError(errMsg) {
     const raw = String(errMsg || "");
     if (/Invalid login credentials/i.test(raw)) {
@@ -385,9 +487,9 @@
       await loadCases();
       renderChecklistEditor();
     } else {
+      clearImgCache();
       $("view-login").classList.remove("hidden");
       $("view-app").classList.add("hidden");
-      $("btn-logout").classList.remove("hidden");
       $("btn-logout").classList.add("hidden");
     }
   }
@@ -434,9 +536,9 @@
         <td>${c.total_slices}</td>
         <td>${c.is_published ? "Đang mở" : "Đang ẩn"}</td>
         <td style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-info" data-open-q="${esc(c.id)}">Soạn câu hỏi</button>
-          <button class="btn" data-toggle-pub="${esc(c.id)}" data-pub="${c.is_published}">${c.is_published ? "Ẩn" : "Mở"}</button>
-          <button class="btn btn-danger" data-del-case="${esc(c.id)}">Xóa</button>
+          <button type="button" class="btn btn-info" data-open-q="${esc(c.id)}">Soạn câu hỏi</button>
+          <button type="button" class="btn" data-toggle-pub="${esc(c.id)}" data-pub="${c.is_published}">${c.is_published ? "Ẩn" : "Mở"}</button>
+          <button type="button" class="btn btn-danger" data-del-case="${esc(c.id)}">Xóa</button>
         </td>
       </tr>
     `).join("") || '<tr><td colspan="4" class="muted">Chưa có ca bệnh nào.</td></tr>';
@@ -471,6 +573,7 @@
       if (!stillExists) selectAuthorCase(state.cases[0].id);
       else $("q-case-select").value = state.curCase.id;
     } else {
+      clearImgCache();
       state.curCase = null;
       $("a-img").removeAttribute("src");
       $("a-overlay").innerHTML = "";
@@ -504,8 +607,8 @@
   function selectAuthorCase(caseId) {
     const c = state.cases.find((x) => x.id === caseId);
     if (!c) return;
+    clearImgCache();
     state.curCase = c;
-    state.imgCache.clear();
     const wins = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
     state.curWin = wins[0];
     state.curSlice = Math.max(1, Math.round(c.total_slices / 2));
@@ -524,7 +627,7 @@
 
   function renderAuthorWinBtns(wins) {
     $("a-win-btns").innerHTML = wins.map((w) =>
-      `<button class="btn ${w === state.curWin ? "active" : ""}" data-awin="${esc(w)}">${esc(w)}</button>`
+      `<button type="button" class="btn ${w === state.curWin ? "active" : ""}" data-awin="${esc(w)}">${esc(w)}</button>`
     ).join("");
     $("a-win-btns").querySelectorAll("[data-awin]").forEach((b) => {
       b.addEventListener("click", () => {
@@ -539,7 +642,8 @@
     if (!state.curCase) return;
     state.curSlice = Math.max(1, Math.min(state.curCase.total_slices, Math.round(z)));
     const key = `${state.curWin}:${state.curSlice}`;
-    $("a-img").src = state.imgCache.get(key) || imgUrl(state.curCase, state.curWin, state.curSlice);
+    const cached = state.imgCache.get(key);
+    $("a-img").src = cached ? cached.src : imgUrl(state.curCase, state.curWin, state.curSlice);
     $("a-slider").value = state.curSlice;
     $("a-slice-badge").textContent = `Lát ${state.curSlice} / ${state.curCase.total_slices}`;
     renderAuthorOverlay();
@@ -549,7 +653,8 @@
     if (!state.curCase) return;
     const c = state.curCase;
     const loadingCaseId = c.id;
-    const wins = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
+    const allWins = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
+    const wins = [state.curWin, ...allWins.filter((w) => w !== state.curWin)];
     const tasks = [];
     for (const w of wins) for (let z = 1; z <= c.total_slices; z++) tasks.push({ w, z, url: imgUrl(c, w, z) });
 
@@ -571,18 +676,20 @@
         while (idx < tasks.length) {
           if (!state.curCase || state.curCase.id !== loadingCaseId) return;
           const t = tasks[idx++];
-          await new Promise((r) => {
-            const im = new Image();
-            im.decoding = "async";
-            im.onload = () => {
-              if (state.curCase && state.curCase.id === loadingCaseId) {
-                state.imgCache.set(`${t.w}:${t.z}`, im.src);
-              }
-              done++; updateStatus(); r();
-            };
-            im.onerror = () => { failed++; done++; updateStatus(); r(); };
-            im.src = t.url;
-          });
+          const key = `${t.w}:${t.z}`;
+          if (state.imgCache.has(key)) { done++; updateStatus(); continue; }
+          const entry = await loadOneImage(t.url);
+          if (entry) {
+            if (state.curCase && state.curCase.id === loadingCaseId) {
+              state.imgCache.set(key, entry);
+            } else if (entry.isBlob) {
+              URL.revokeObjectURL(entry.src);
+            }
+          } else {
+            failed++;
+          }
+          done++;
+          updateStatus();
         }
       };
       await Promise.all(Array.from({ length: Math.min(10, tasks.length) }, worker));
@@ -596,8 +703,8 @@
     $("a-zoom-text").textContent = `${Math.round(state.zoom * 100)}%`;
   }
   $("a-slider").addEventListener("input", (e) => setAuthorSlice(Number(e.target.value)));
-  $("a-prev").addEventListener("click", () => setAuthorSlice(state.curSlice - 1));
-  $("a-next").addEventListener("click", () => setAuthorSlice(state.curSlice + 1));
+  bindHold("a-prev", -1, () => state.curSlice, setAuthorSlice);
+  bindHold("a-next", 1, () => state.curSlice, setAuthorSlice);
   $("a-zoom-in").addEventListener("click", () => { state.zoom = Math.min(5, state.zoom * 1.25); applyAuthorTransform(); });
   $("a-zoom-out").addEventListener("click", () => { state.zoom = Math.max(0.5, state.zoom / 1.25); applyAuthorTransform(); });
   $("a-zoom-reset").addEventListener("click", () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyAuthorTransform(); });
@@ -778,7 +885,7 @@
     state.keyframes.sort((a, b) => a.z - b.z);
     $("kf-list").innerHTML = state.keyframes.map((k, i) => `
       <span class="kf-pill">Lát ${k.z} (${k.x}%, ${k.y}%, r=${k.r})
-        <button class="btn" style="padding:1px 6px;" data-del-kf="${i}">×</button>
+        <button type="button" class="btn" style="padding:1px 6px;" data-del-kf="${i}">×</button>
       </span>`).join("");
     $("kf-list").querySelectorAll("[data-del-kf]").forEach((b) => {
       b.addEventListener("click", () => { state.keyframes.splice(Number(b.dataset.delKf), 1); renderKeyframes(); renderAuthorOverlay(); });
@@ -804,7 +911,7 @@
           <div><label>Lựa chọn (giá_trị:Nhãn,...)</label><input data-cli="${i}" data-f="choicesText" value="${esc(it.choicesText)}" /></div>
           <div><label>Đáp án đúng (giá_trị)</label><input data-cli="${i}" data-f="expected" value="${esc(it.expected)}" /></div>
         </div>
-        <button class="btn btn-danger" style="margin-top:6px;" data-del-cl="${i}">Xóa mục</button>
+        <button type="button" class="btn btn-danger" style="margin-top:6px;" data-del-cl="${i}">Xóa mục</button>
       </div>
     `).join("");
     $("cl-items-box").querySelectorAll("[data-cli]").forEach((inp) => {
@@ -905,8 +1012,8 @@
         <td>${esc(q.prompt)}</td>
         <td>${q.points}</td>
         <td style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-info" data-preview-q="${esc(q.id)}">Xem đáp án</button>
-          <button class="btn btn-danger" data-del-q="${esc(q.id)}">Xóa</button>
+          <button type="button" class="btn btn-info" data-preview-q="${esc(q.id)}">Xem đáp án</button>
+          <button type="button" class="btn btn-danger" data-del-q="${esc(q.id)}">Xóa</button>
         </td>
       </tr>
     `).join("") || '<tr><td colspan="5" class="muted">Chưa có câu hỏi nào.</td></tr>';
