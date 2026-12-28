@@ -24,6 +24,7 @@
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #052e16; }
     .btn-info { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
+    .btn-warn { background: var(--warn); border-color: var(--warn); color: #1f1300; }
     .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
     .btn.active { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
     .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -65,9 +66,11 @@
     .slice-nav svg { pointer-events: none; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; }
+    tr.editing-row { background: rgba(245, 158, 11, 0.14); }
     .muted { color: var(--muted); font-size: 13px; }
     .msg-err { background: #450a0a; border: 1px solid var(--danger); color: #fecaca; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-size: 13px; }
     .msg-ok { background: #064e3b; border: 1px solid var(--accent); color: #a7f3d0; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-size: 13px; }
+    .msg-info { background: #451a03; border: 1px solid var(--warn); color: #fde68a; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-size: 13px; }
     .kf-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin: 4px 4px 0 0; font-size: 12px; }
     .cl-item { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-top: 8px; }
     .win-checks { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 6px 0; }
@@ -191,8 +194,9 @@
           </div>
         </div>
 
-        <div class="card">
-          <h3 style="margin-top:0;">Thêm câu hỏi mới</h3>
+        <div class="card" id="q-form-card">
+          <h3 id="q-form-title" style="margin-top:0;">Thêm câu hỏi mới</h3>
+          <div id="q-edit-banner" class="msg-info hidden" style="margin-top:0; margin-bottom:10px;"></div>
           <div class="row">
             <div>
               <label for="q-order">Thứ tự</label>
@@ -290,7 +294,10 @@
           <label for="q-exp">Giải thích (lưu nội bộ sau thi)</label>
           <input id="q-exp" placeholder="Tùy chọn..." />
 
-          <button id="btn-save-q" type="button" class="btn btn-primary" style="width:100%; margin-top:12px;">Lưu câu hỏi &amp; đáp án vào Supabase</button>
+          <div style="display:flex; gap:8px; margin-top:12px;">
+            <button id="btn-save-q" type="button" class="btn btn-primary" style="flex:1;">Lưu câu hỏi &amp; đáp án vào Supabase</button>
+            <button id="btn-cancel-edit" type="button" class="btn hidden">Hủy sửa</button>
+          </div>
           <div id="q-msg"></div>
         </div>
       </div>
@@ -334,6 +341,11 @@
   const padFile = (z, total) => String(z).padStart(Math.max(3, String(total).length), "0") + ".webp";
   const imgUrl = (c, w, z) => `${String(c.base_image_url).replace(/\/+$/, "")}/${w}/${padFile(z, c.total_slices)}`;
   const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const defaultChecklistItems = () => [
+    { key: "free_air", label: "Khí tự do ổ bụng", choicesText: "no:Không,yes:Có", expected: "no" },
+    { key: "free_fluid", label: "Dịch tự do ổ bụng", choicesText: "no:Không,yes:Có", expected: "no" },
+    { key: "lesion", label: "Tổn thương đích", choicesText: "normal:Bình thường,abnormal:Bất thường", expected: "abnormal" }
+  ];
 
   const cfg = window.CT_CONFIG || {};
   const sbUrl = String(cfg.SUPABASE_URL || "").trim().replace(/\/+$/, "");
@@ -351,6 +363,9 @@
   const state = {
     cases: [],
     curCase: null,
+    curQuestions: [],
+    editingQId: null,
+    editingAnswerKeyId: null,
     curWin: "soft_tissue",
     curSlice: 1,
     imgCache: new Map(),
@@ -361,11 +376,7 @@
     mcqPin: null,
     previewKey: null,
     submissions: [],
-    checklistItems: [
-      { key: "free_air", label: "Khí tự do ổ bụng", choicesText: "no:Không,yes:Có", expected: "no" },
-      { key: "free_fluid", label: "Dịch tự do ổ bụng", choicesText: "no:Không,yes:Có", expected: "no" },
-      { key: "lesion", label: "Tổn thương đích", choicesText: "normal:Bình thường,abnormal:Bất thường", expected: "abnormal" }
-    ]
+    checklistItems: defaultChecklistItems()
   };
 
   function msg(elId, text, ok = false) {
@@ -489,6 +500,7 @@
       renderChecklistEditor();
     } else {
       clearImgCache();
+      $("view-login").classList.add("hidden");
       $("view-login").classList.remove("hidden");
       $("view-app").classList.add("hidden");
       $("btn-logout").classList.add("hidden");
@@ -579,6 +591,8 @@
     } else {
       clearImgCache();
       state.curCase = null;
+      state.curQuestions = [];
+      cancelEditMode(true);
       $("a-img").removeAttribute("src");
       $("a-overlay").innerHTML = "";
       $("a-win-btns").innerHTML = "";
@@ -611,6 +625,7 @@
   function selectAuthorCase(caseId) {
     const c = state.cases.find((x) => x.id === caseId);
     if (!c) return;
+    cancelEditMode(true);
     clearImgCache();
     state.curCase = c;
     const wins = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
@@ -834,12 +849,12 @@
     }
     const t = $("q-type").value;
     let markup = "";
-    if (t === "circle_range" && $("cir-x").value !== "") {
+    if (t === "circle_range" && $("cir-x").value !== "" && $("cir-y").value !== "") {
       markup = drawOverlayShape(t, {
         x: Number($("cir-x").value), y: Number($("cir-y").value), r: Number($("cir-r").value || 6),
         z_min: Number($("cir-zmin").value || 1), z_max: Number($("cir-zmax").value || 1)
       });
-    } else if (t === "box_range" && $("box-xmin").value !== "") {
+    } else if (t === "box_range" && $("box-xmin").value !== "" && $("box-xmax").value !== "" && $("box-ymin").value !== "" && $("box-ymax").value !== "") {
       markup = drawOverlayShape(t, {
         x_min: Number($("box-xmin").value), x_max: Number($("box-xmax").value),
         y_min: Number($("box-ymin").value), y_max: Number($("box-ymax").value),
@@ -847,7 +862,7 @@
       });
     } else if (t === "keyframe_interp") {
       markup = drawOverlayShape(t, { keyframes: state.keyframes });
-      if ($("kf-x").value !== "") {
+      if ($("kf-x").value !== "" && $("kf-y").value !== "") {
         markup += `<circle cx="${Number($("kf-x").value)}" cy="${Number($("kf-y").value)}" r="${Number($("kf-r").value || 6)}" fill="none" stroke="#38bdf8" stroke-width="0.7" stroke-dasharray="1.5,1.5"/>`;
       }
     } else if (t === "mcq" && state.mcqPin) {
@@ -856,16 +871,144 @@
     $("a-overlay").innerHTML = markup;
   }
 
-  // Form controls
-  $("q-type").addEventListener("change", () => {
-    const t = $("q-type").value;
-    state.previewKey = null;
-    state.boxClickStep = 0;
+  // Form controls & Edit mode helpers
+  function toggleTypeAreas(t) {
     $("area-circle").classList.toggle("hidden", t !== "circle_range");
     $("area-box").classList.toggle("hidden", t !== "box_range");
     $("area-kf").classList.toggle("hidden", t !== "keyframe_interp");
     $("area-mcq").classList.toggle("hidden", t !== "mcq");
     $("area-cl").classList.toggle("hidden", t !== "checklist");
+  }
+
+  function resetTypeFields() {
+    $("cir-x").value = ""; $("cir-y").value = ""; $("cir-r").value = 6; $("cir-zmin").value = 1; $("cir-zmax").value = 10;
+    $("box-xmin").value = ""; $("box-xmax").value = ""; $("box-ymin").value = ""; $("box-ymax").value = ""; $("box-zmin").value = 1; $("box-zmax").value = 10;
+    state.boxClickStep = 0;
+    $("kf-x").value = ""; $("kf-y").value = ""; $("kf-r").value = 6;
+    state.keyframes = []; renderKeyframes();
+    ["a", "b", "c", "d"].forEach((k) => { $(`mcq-${k}`).value = ""; });
+    $("mcq-correct").value = "A";
+    $("mcq-use-pin").checked = false;
+    state.mcqPin = null; $("mcq-pin-info").textContent = "";
+    state.checklistItems = defaultChecklistItems();
+    renderChecklistEditor();
+  }
+
+  function cancelEditMode(clearMsg = false) {
+    state.editingQId = null;
+    state.editingAnswerKeyId = null;
+    state.previewKey = null;
+    $("q-form-title").textContent = "Thêm câu hỏi mới";
+    $("q-edit-banner").classList.add("hidden");
+    $("q-edit-banner").textContent = "";
+    $("btn-save-q").textContent = "Lưu câu hỏi & đáp án vào Supabase";
+    $("btn-save-q").classList.remove("btn-warn");
+    $("btn-save-q").classList.add("btn-primary");
+    $("btn-cancel-edit").classList.add("hidden");
+    $("q-prompt").value = "";
+    $("q-exp").value = "";
+    $("q-points").value = 1;
+    $("q-order").value = state.curQuestions.length + 1;
+    resetTypeFields();
+    if (clearMsg) $("q-msg").innerHTML = "";
+    renderQuestionsTable();
+    renderAuthorOverlay();
+  }
+
+  function startEditQuestion(q) {
+    if (!q) return;
+    const ak = Array.isArray(q.answer_keys) ? q.answer_keys[0] : q.answer_keys;
+    const ans = (ak && ak.answer_data) ? ak.answer_data : {};
+
+    state.editingQId = q.id;
+    state.editingAnswerKeyId = ak ? ak.id : null;
+    state.previewKey = null;
+    $("q-msg").innerHTML = "";
+    resetTypeFields();
+
+    $("q-form-title").textContent = `Chỉnh sửa câu hỏi #${q.order_index}`;
+    $("q-edit-banner").textContent = `Đang sửa câu #${q.order_index} (${q.question_type}). Sửa nội dung hoặc chạm lại trên phim để đổi đáp án, sau đó bấm "Cập nhật câu hỏi & đáp án".`;
+    $("q-edit-banner").classList.remove("hidden");
+    $("btn-save-q").textContent = "Cập nhật câu hỏi & đáp án";
+    $("btn-save-q").classList.remove("btn-primary");
+    $("btn-save-q").classList.add("btn-warn");
+    $("btn-cancel-edit").classList.remove("hidden");
+
+    $("q-order").value = q.order_index ?? 1;
+    $("q-points").value = q.points ?? 1;
+    $("q-type").value = q.question_type;
+    toggleTypeAreas(q.question_type);
+    $("q-prompt").value = q.prompt || "";
+    $("q-exp").value = (ak && ak.explanation) ? ak.explanation : "";
+
+    let targetSlice = null;
+    if (q.question_type === "circle_range") {
+      if (ans.x !== undefined) $("cir-x").value = ans.x;
+      if (ans.y !== undefined) $("cir-y").value = ans.y;
+      $("cir-r").value = ans.r ?? 6;
+      $("cir-zmin").value = ans.z_min ?? 1;
+      $("cir-zmax").value = ans.z_max ?? 10;
+      if (ans.z_min !== undefined) targetSlice = Number(ans.z_min);
+    } else if (q.question_type === "box_range") {
+      if (ans.x_min !== undefined) $("box-xmin").value = ans.x_min;
+      if (ans.x_max !== undefined) $("box-xmax").value = ans.x_max;
+      if (ans.y_min !== undefined) $("box-ymin").value = ans.y_min;
+      if (ans.y_max !== undefined) $("box-ymax").value = ans.y_max;
+      $("box-zmin").value = ans.z_min ?? 1;
+      $("box-zmax").value = ans.z_max ?? 10;
+      if (ans.z_min !== undefined) targetSlice = Number(ans.z_min);
+    } else if (q.question_type === "keyframe_interp") {
+      state.keyframes = Array.isArray(ans.keyframes)
+        ? ans.keyframes.map((k) => ({ z: Number(k.z), x: Number(k.x), y: Number(k.y), r: Number(k.r ?? 6) }))
+        : [];
+      if (state.keyframes.length) {
+        $("kf-r").value = state.keyframes[0].r;
+        targetSlice = [...state.keyframes].sort((a, b) => a.z - b.z)[0].z;
+      }
+      renderKeyframes();
+    } else if (q.question_type === "mcq") {
+      const choices = (q.options && Array.isArray(q.options.choices)) ? q.options.choices : [];
+      choices.forEach((ch) => {
+        const key = String(ch.key || "").toLowerCase();
+        if (["a", "b", "c", "d"].includes(key)) $(`mcq-${key}`).value = ch.text || "";
+      });
+      $("mcq-correct").value = String(ans.correct || "A").toUpperCase();
+      if (q.options && q.options.pin && q.options.pin.z !== undefined) {
+        const p = q.options.pin;
+        $("mcq-use-pin").checked = true;
+        state.mcqPin = { x: Number(p.x), y: Number(p.y), z: Number(p.z) };
+        $("mcq-pin-info").textContent = `Ghim hiện tại: x=${state.mcqPin.x}%, y=${state.mcqPin.y}%, lát ${state.mcqPin.z} (chạm lên phim để đổi).`;
+        targetSlice = state.mcqPin.z;
+      }
+    } else if (q.question_type === "checklist") {
+      const items = (q.options && Array.isArray(q.options.items)) ? q.options.items : [];
+      const expectedMap = (ans && ans.expected && typeof ans.expected === "object") ? ans.expected : {};
+      state.checklistItems = items.length
+        ? items.map((it) => ({
+            key: it.key || "",
+            label: it.label || "",
+            choicesText: Array.isArray(it.choices)
+              ? it.choices.map((ch) => `${ch.value}:${ch.label}`).join(",")
+              : "no:Không,yes:Có",
+            expected: expectedMap[it.key] ?? ""
+          }))
+        : defaultChecklistItems();
+      renderChecklistEditor();
+    }
+
+    renderQuestionsTable();
+    if (targetSlice !== null && Number.isFinite(targetSlice)) setAuthorSlice(targetSlice);
+    else renderAuthorOverlay();
+    $("q-form-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  $("btn-cancel-edit").addEventListener("click", () => cancelEditMode(true));
+
+  $("q-type").addEventListener("change", () => {
+    const t = $("q-type").value;
+    state.previewKey = null;
+    state.boxClickStep = 0;
+    toggleTypeAreas(t);
     renderAuthorOverlay();
   });
   ["cir-x", "cir-y", "cir-r", "cir-zmin", "cir-zmax", "box-xmin", "box-xmax", "box-ymin", "box-ymax", "box-zmin", "box-zmax", "kf-x", "kf-y", "kf-r"].forEach((id) => {
@@ -930,7 +1073,7 @@
     renderChecklistEditor();
   });
 
-  // SAVE QUESTION + ANSWER KEY
+  // SAVE / UPDATE QUESTION + ANSWER KEY
   $("btn-save-q").addEventListener("click", async () => {
     if (!state.curCase) { msg("q-msg", "Hãy tạo/chọn ca bệnh trước."); return; }
     const prompt = $("q-prompt").value.trim();
@@ -943,11 +1086,15 @@
       const zmin = Number($("cir-zmin").value), zmax = Number($("cir-zmax").value);
       answerData = { x: Number($("cir-x").value), y: Number($("cir-y").value), r: Number($("cir-r").value || 6), z_min: Math.min(zmin, zmax), z_max: Math.max(zmin, zmax) };
     } else if (qType === "box_range") {
-      if ($("box-xmin").value === "" || $("box-xmax").value === "") { msg("q-msg", "Hãy chạm 2 góc hộp trên phim."); return; }
+      if ($("box-xmin").value === "" || $("box-xmax").value === "" || $("box-ymin").value === "" || $("box-ymax").value === "") {
+        msg("q-msg", "Hãy chạm 2 góc hộp trên phim."); return;
+      }
+      const x1 = Number($("box-xmin").value), x2 = Number($("box-xmax").value);
+      const y1 = Number($("box-ymin").value), y2 = Number($("box-ymax").value);
       const zmin = Number($("box-zmin").value), zmax = Number($("box-zmax").value);
       answerData = {
-        x_min: Number($("box-xmin").value), x_max: Number($("box-xmax").value),
-        y_min: Number($("box-ymin").value), y_max: Number($("box-ymax").value),
+        x_min: Math.min(x1, x2), x_max: Math.max(x1, x2),
+        y_min: Math.min(y1, y2), y_max: Math.max(y1, y2),
         z_min: Math.min(zmin, zmax), z_max: Math.max(zmin, zmax)
       };
     } else if (qType === "keyframe_interp") {
@@ -956,17 +1103,28 @@
     } else if (qType === "mcq") {
       const choices = ["a", "b", "c", "d"].map((k) => ({ key: k.toUpperCase(), text: $(`mcq-${k}`).value.trim() })).filter((c) => c.text);
       if (choices.length < 2) { msg("q-msg", "Nhập ít nhất 2 lựa chọn đáp án."); return; }
+      const correctKey = $("mcq-correct").value;
+      if (!choices.some((c) => c.key === correctKey)) {
+        msg("q-msg", `Đáp án đúng (${correctKey}) đang để trống. Hãy nhập nội dung cho đáp án ${correctKey} hoặc chọn đáp án đúng khác.`);
+        return;
+      }
+      if ($("mcq-use-pin").checked && !state.mcqPin) {
+        msg("q-msg", "Bạn đã tích đặt ghim mũi tên — hãy chạm lên phim CT để đặt ghim (hoặc bỏ tích).");
+        return;
+      }
       options = { choices };
       if ($("mcq-use-pin").checked && state.mcqPin) options.pin = state.mcqPin;
-      answerData = { correct: $("mcq-correct").value };
+      answerData = { correct: correctKey };
     } else if (qType === "checklist") {
       const items = [], expected = {};
       for (const it of state.checklistItems) {
         const k = it.key.trim();
         if (!k || !it.label.trim()) continue;
         const choices = it.choicesText.split(",").map((pair) => {
-          const [v, l] = pair.split(":");
-          return { value: (v || "").trim(), label: (l || v || "").trim() };
+          const ci = pair.indexOf(":");
+          const v = ci === -1 ? pair.trim() : pair.slice(0, ci).trim();
+          const l = ci === -1 ? v : pair.slice(ci + 1).trim();
+          return { value: v, label: l || v };
         }).filter((c) => c.value);
         items.push({ key: k, label: it.label.trim(), choices });
         expected[k] = it.expected.trim();
@@ -976,47 +1134,97 @@
       answerData = { expected };
     }
 
-    const { data: qRow, error: qErr } = await sb.from("questions").insert({
-      case_id: state.curCase.id,
-      order_index: Number($("q-order").value || 1),
-      question_type: qType,
-      prompt, options,
-      points: Number($("q-points").value || 1)
-    }).select().single();
+    const btn = $("btn-save-q");
+    btn.disabled = true;
+    try {
+      if (state.editingQId) {
+        const editId = state.editingQId;
+        const { data: updatedQ, error: qErr } = await sb
+          .from("questions")
+          .update({
+            order_index: Number($("q-order").value || 1),
+            question_type: qType,
+            prompt, options,
+            points: Number($("q-points").value || 1)
+          })
+          .eq("id", editId)
+          .select("id");
 
-    if (qErr) { msg("q-msg", "Lỗi tạo câu hỏi: " + qErr.message); return; }
+        if (qErr) { msg("q-msg", "Lỗi cập nhật câu hỏi: " + qErr.message); return; }
+        if (!updatedQ || !updatedQ.length) {
+          msg("q-msg", "Chưa cập nhật được câu hỏi (do thiếu quyền UPDATE trong RLS bảng questions trên Supabase). Hãy chạy SQL mở quyền.");
+          return;
+        }
 
-    const { error: aErr } = await sb.from("answer_keys").insert({
-      question_id: qRow.id, answer_data: answerData, explanation: $("q-exp").value.trim() || null
-    });
-    if (aErr) {
-      await sb.from("questions").delete().eq("id", qRow.id);
-      msg("q-msg", "Lỗi lưu đáp án (đã hoàn tác): " + aErr.message);
-      return;
+        const expVal = $("q-exp").value.trim() || null;
+        if (state.editingAnswerKeyId) {
+          const { data: updatedA, error: aErr } = await sb
+            .from("answer_keys")
+            .update({ answer_data: answerData, explanation: expVal })
+            .eq("question_id", editId)
+            .select("id");
+
+          if (aErr) { msg("q-msg", "Câu hỏi đã lưu nhưng lỗi cập nhật đáp án: " + aErr.message); return; }
+          if (!updatedA || !updatedA.length) {
+            msg("q-msg", "Câu hỏi đã lưu nhưng chưa cập nhật được đáp án (thiếu quyền UPDATE trong RLS bảng answer_keys). Hãy chạy SQL mở quyền.");
+            return;
+          }
+        } else {
+          const { error: aErr } = await sb
+            .from("answer_keys")
+            .insert({ question_id: editId, answer_data: answerData, explanation: expVal });
+          if (aErr) { msg("q-msg", "Câu hỏi đã lưu nhưng lỗi tạo đáp án mới: " + aErr.message); return; }
+        }
+
+        cancelEditMode(false);
+        msg("q-msg", "Đã cập nhật câu hỏi và đáp án thành công!", true);
+        await loadQuestionsForCase(state.curCase.id);
+        return;
+      }
+
+      const { data: qRow, error: qErr } = await sb.from("questions").insert({
+        case_id: state.curCase.id,
+        order_index: Number($("q-order").value || 1),
+        question_type: qType,
+        prompt, options,
+        points: Number($("q-points").value || 1)
+      }).select().single();
+
+      if (qErr) { msg("q-msg", "Lỗi tạo câu hỏi: " + qErr.message); return; }
+
+      const { error: aErr } = await sb.from("answer_keys").insert({
+        question_id: qRow.id, answer_data: answerData, explanation: $("q-exp").value.trim() || null
+      });
+      if (aErr) {
+        await sb.from("questions").delete().eq("id", qRow.id);
+        msg("q-msg", "Lỗi lưu đáp án (đã hoàn tác): " + aErr.message);
+        return;
+      }
+
+      $("q-prompt").value = ""; $("q-exp").value = "";
+      $("q-order").value = Number($("q-order").value || 1) + 1;
+      state.keyframes = []; renderKeyframes();
+      state.boxClickStep = 0;
+      $("mcq-use-pin").checked = false;
+      state.mcqPin = null; $("mcq-pin-info").textContent = "";
+      msg("q-msg", "Đã lưu câu hỏi và khóa đáp án an toàn trên server!", true);
+      await loadQuestionsForCase(state.curCase.id);
+    } finally {
+      btn.disabled = false;
     }
-
-    $("q-prompt").value = ""; $("q-exp").value = "";
-    $("q-order").value = Number($("q-order").value || 1) + 1;
-    state.keyframes = []; renderKeyframes();
-    state.boxClickStep = 0;
-    state.mcqPin = null; $("mcq-pin-info").textContent = "";
-    msg("q-msg", "Đã lưu câu hỏi và khóa đáp án an toàn trên server!", true);
-    loadQuestionsForCase(state.curCase.id);
   });
 
-  async function loadQuestionsForCase(caseId) {
-    const { data, error } = await sb.from("questions").select("*, answer_keys(*)").eq("case_id", caseId).order("order_index", { ascending: true });
-    if (error) { $("q-tbody").innerHTML = `<tr><td colspan="5">${esc(error.message)}</td></tr>`; return; }
-    const rows = data || [];
-    $("q-order").value = rows.length + 1;
+  function renderQuestionsTable() {
+    const rows = state.curQuestions;
     $("q-tbody").innerHTML = rows.map((q) => `
-      <tr>
+      <tr class="${state.editingQId === q.id ? "editing-row" : ""}">
         <td>${q.order_index}</td>
         <td><code>${esc(q.question_type)}</code></td>
         <td>${esc(q.prompt)}</td>
         <td>${q.points}</td>
         <td style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn btn-info" data-preview-q="${esc(q.id)}">Xem đáp án</button>
+          <button type="button" class="btn btn-warn" data-edit-q="${esc(q.id)}">Sửa</button>
           <button type="button" class="btn btn-danger" data-del-q="${esc(q.id)}">Xóa</button>
         </td>
       </tr>
@@ -1024,7 +1232,7 @@
 
     $("q-tbody").querySelectorAll("[data-preview-q]").forEach((b) => {
       b.addEventListener("click", () => {
-        const q = rows.find((x) => x.id === b.dataset.previewQ);
+        const q = rows.find((x) => String(x.id) === b.dataset.previewQ);
         if (!q) return;
         const ak = Array.isArray(q.answer_keys) ? q.answer_keys[0] : q.answer_keys;
         if (!ak) return;
@@ -1035,13 +1243,30 @@
         else renderAuthorOverlay();
       });
     });
+    $("q-tbody").querySelectorAll("[data-edit-q]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const q = rows.find((x) => String(x.id) === b.dataset.editQ);
+        if (q) startEditQuestion(q);
+      });
+    });
     $("q-tbody").querySelectorAll("[data-del-q]").forEach((b) => {
       b.addEventListener("click", async () => {
         if (!confirm("Xóa câu hỏi này?")) return;
-        await sb.from("questions").delete().eq("id", b.dataset.delQ);
-        loadQuestionsForCase(caseId);
+        const delId = b.dataset.delQ;
+        const { error } = await sb.from("questions").delete().eq("id", delId);
+        if (error) { msg("q-msg", "Lỗi xóa câu hỏi: " + error.message); return; }
+        if (state.editingQId && String(state.editingQId) === delId) cancelEditMode(true);
+        if (state.curCase) loadQuestionsForCase(state.curCase.id);
       });
     });
+  }
+
+  async function loadQuestionsForCase(caseId) {
+    const { data, error } = await sb.from("questions").select("*, answer_keys(*)").eq("case_id", caseId).order("order_index", { ascending: true });
+    if (error) { $("q-tbody").innerHTML = `<tr><td colspan="5">${esc(error.message)}</td></tr>`; return; }
+    state.curQuestions = data || [];
+    if (!state.editingQId) $("q-order").value = state.curQuestions.length + 1;
+    renderQuestionsTable();
   }
 
   // SCORES & EXPORT
