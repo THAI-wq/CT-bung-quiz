@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản trị Giảng viên — CT Scan Bụng</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --card: #0b1220; --line: #334155;
+      --text: #f1f5f9; --muted: #94a3b8; --accent: #10b981; --accent2: #38bdf8;
+      --danger: #ef4444; --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    .hidden { display: none !important; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); gap: 8px; flex-wrap: wrap; }
+    header h1 { margin: 0; font-size: 18px; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    .btn { border: 1px solid var(--line); background: #263449; color: var(--text); padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #052e16; }
+    .btn-info { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn.active { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    input, textarea, select {
+      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--card); color: var(--text); font-size: 14px; font-family: inherit;
+    }
+    textarea { min-height: 64px; resize: vertical; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .author-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); gap: 14px; }
+    @media (max-width: 920px) { .author-layout { grid-template-columns: 1fr; } }
+    #a-viewport {
+      width: 100%; height: 60vh; min-height: 280px; background: #000; border-radius: 8px;
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+      user-select: none; -webkit-user-select: none;
+    }
+    #a-stage { position: relative; display: inline-block; line-height: 0; cursor: crosshair; }
+    #a-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 60vh; pointer-events: none; }
+    #a-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .slider-row input[type="range"] { flex: 1; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .msg-err { background: #450a0a; border: 1px solid var(--danger); color: #fecaca; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-size: 13px; }
+    .msg-ok { background: #064e3b; border: 1px solid var(--accent); color: #a7f3d0; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-size: 13px; }
+    .kf-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin: 4px 4px 0 0; font-size: 12px; }
+    .cl-item { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-top: 8px; }
+    .win-checks { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 6px 0; }
+    .win-checks label { display: inline-flex; gap: 6px; align-items: center; margin: 0; color: var(--text); font-size: 14px; }
+    .win-checks input { width: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Trang Giảng viên — CT Scan Bụng</h1>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <a href="./index.html" class="btn" style="text-decoration:none;">Trang Sinh viên</a>
+      <button id="btn-logout" class="btn hidden">Đăng xuất</button>
+    </div>
+  </header>
+
+  <!-- LOGIN -->
+  <div id="view-login" class="container" style="max-width:420px; margin-top:40px;">
+    <div class="card">
+      <h2 style="margin-top:0;">Đăng nhập Giảng viên</h2>
+      <label>Email</label>
+      <input id="login-email" type="email" placeholder="giangvien@email.com" />
+      <label>Mật khẩu</label>
+      <input id="login-pass" type="password" placeholder="••••••••" />
+      <button id="btn-login" class="btn btn-primary" style="width:100%; margin-top:12px;">Đăng nhập</button>
+      <div id="login-err" class="msg-err hidden"></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="view-app" class="container hidden">
+    <div class="tabs">
+      <button class="btn active" data-tab="tab-cases">1. Quản lý ca bệnh</button>
+      <button class="btn" data-tab="tab-questions">2. Soạn câu hỏi &amp; Vẽ đáp án</button>
+      <button class="btn" data-tab="tab-scores">3. Bảng điểm &amp; Xuất Excel</button>
+    </div>
+
+    <!-- TAB 1: CASES -->
+    <div id="tab-cases">
+      <div class="card">
+        <h3 style="margin-top:0;">Thêm ca bệnh mới</h3>
+        <div class="row">
+          <div>
+            <label>Tên ca bệnh *</label>
+            <input id="c-title" placeholder="Ca 01: Khảo sát tụy bình thường" />
+          </div>
+          <div>
+            <label>Tổng số lát cắt (từ metadata.json) *</label>
+            <input id="c-slices" type="number" min="1" placeholder="218" />
+          </div>
+        </div>
+        <label>Đường dẫn gốc thư mục ảnh WebP (base_image_url) *</label>
+        <input id="c-url" placeholder="https://xxxx.supabase.co/storage/v1/object/public/ct-images/case_01 hoặc ./case_01" />
+        <label>Tóm tắt lâm sàng</label>
+        <textarea id="c-vignette" placeholder="Bệnh nhân nam 50 tuổi, đau thượng vị..."></textarea>
+        <label>Các cửa sổ ảnh đã xuất</label>
+        <div class="win-checks">
+          <label><input type="checkbox" class="c-win" value="soft_tissue" checked /> soft_tissue (Mô mềm)</label>
+          <label><input type="checkbox" class="c-win" value="lung" checked /> lung (Phổi)</label>
+          <label><input type="checkbox" class="c-win" value="bone" /> bone (Xương)</label>
+        </div>
+        <button id="btn-save-case" class="btn btn-primary" style="margin-top:8px;">Lưu ca bệnh</button>
+        <div id="case-msg"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Danh sách ca bệnh</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Tên ca</th><th>Lát</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody id="cases-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: AUTHOR QUESTIONS -->
+    <div id="tab-questions" class="hidden">
+      <div class="card" style="display:flex; gap:10px; align-items:end; flex-wrap:wrap;">
+        <div style="flex:1; min-width:220px;">
+          <label style="margin-top:0;">Chọn ca bệnh để soạn câu hỏi</label>
+          <select id="q-case-select"></select>
+        </div>
+        <button id="btn-q-preload" class="btn btn-info">Tải trước toàn bộ lát</button>
+        <span id="q-preload-status" class="muted"></span>
+      </div>
+
+      <div class="author-layout">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+            <div id="a-win-btns" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span id="a-slice-badge" style="font-weight:700; color:var(--accent2); font-size:13px;">Lát 1 / 1</span>
+              <button class="btn active" id="a-mode-mark">Vẽ/Chọn</button>
+              <button class="btn" id="a-mode-pan">Kéo phim</button>
+            </div>
+          </div>
+          <div id="a-viewport">
+            <div id="a-stage">
+              <img id="a-img" alt="CT preview" draggable="false" />
+              <svg id="a-overlay" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+            </div>
+          </div>
+          <div class="slider-row">
+            <button class="btn" id="a-prev">−</button>
+            <input type="range" id="a-slider" min="1" max="1" value="1" />
+            <button class="btn" id="a-next">+</button>
+          </div>
+          <div style="display:flex; justify-content:space-between; gap:6px; margin-top:8px; flex-wrap:wrap;">
+            <div style="display:flex; gap:6px;">
+              <button class="btn" id="a-zoom-out">−</button>
+              <button class="btn" id="a-zoom-reset">Vừa khung</button>
+              <button class="btn" id="a-zoom-in">+</button>
+            </div>
+            <span id="a-coord-hint" class="muted">Chạm vào phim để lấy tọa độ (x%, y%, lát)</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Thêm câu hỏi mới</h3>
+          <div class="row">
+            <div>
+              <label>Thứ tự</label>
+              <input id="q-order" type="number" value="1" min="1" />
+            </div>
+            <div>
+              <label>Điểm</label>
+              <input id="q-points" type="number" value="1" min="0.25" step="0.25" />
+            </div>
+          </div>
+          <label>Loại câu hỏi</label>
+          <select id="q-type">
+            <option value="circle_range">Vùng tròn 1 lát + khoảng lát (circle_range)</option>
+            <option value="box_range">Khung chữ nhật + khoảng lát (box_range)</option>
+            <option value="keyframe_interp">Nội suy 2–3 lát khóa (keyframe_interp)</option>
+            <option value="mcq">Trắc nghiệm / Ghim ngược (mcq)</option>
+            <option value="checklist">Bảng kiểm đọc hệ thống (checklist)</option>
+          </select>
+          <label>Nội dung câu hỏi *</label>
+          <textarea id="q-prompt" placeholder="Ví dụ: Bấm chọn vị trí đầu tụy trên phim CT..."></textarea>
+
+          <!-- Dynamic Answer Area -->
+          <div id="area-circle" style="margin-top:8px;">
+            <div class="muted">Chạm 1 điểm trên phim CT để đặt tâm hình tròn.</div>
+            <div class="row">
+              <div><label>X (%)</label><input id="cir-x" type="number" step="0.1" /></div>
+              <div><label>Y (%)</label><input id="cir-y" type="number" step="0.1" /></div>
+              <div><label>Bán kính R (%)</label><input id="cir-r" type="number" step="0.5" value="6" min="1" max="40" /></div>
+            </div>
+            <div class="row">
+              <div><label>Từ lát (z_min)</label><input id="cir-zmin" type="number" min="1" value="1" /></div>
+              <div><label>Đến lát (z_max)</label><input id="cir-zmax" type="number" min="1" value="10" /></div>
+            </div>
+            <div style="display:flex; gap:6px; margin-top:6px;">
+              <button class="btn" id="btn-cir-zmin">z_min = lát hiện tại</button>
+              <button class="btn" id="btn-cir-zmax">z_max = lát hiện tại</button>
+            </div>
+          </div>
+
+          <div id="area-box" class="hidden" style="margin-top:8px;">
+            <div class="muted">Chạm 2 góc đối diện trên phim CT (góc 1 → góc 2).</div>
+            <div class="row">
+              <div><label>x_min (%)</label><input id="box-xmin" type="number" step="0.1" /></div>
+              <div><label>x_max (%)</label><input id="box-xmax" type="number" step="0.1" /></div>
+              <div><label>y_min (%)</label><input id="box-ymin" type="number" step="0.1" /></div>
+              <div><label>y_max (%)</label><input id="box-ymax" type="number" step="0.1" /></div>
+            </div>
+            <div class="row">
+              <div><label>Từ lát (z_min)</label><input id="box-zmin" type="number" min="1" value="1" /></div>
+              <div><label>Đến lát (z_max)</label><input id="box-zmax" type="number" min="1" value="10" /></div>
+            </div>
+            <div style="display:flex; gap:6px; margin-top:6px;">
+              <button class="btn" id="btn-box-zmin">z_min = lát hiện tại</button>
+              <button class="btn" id="btn-box-zmax">z_max = lát hiện tại</button>
+            </div>
+          </div>
+
+          <div id="area-kf" class="hidden" style="margin-top:8px;">
+            <div class="muted">Cuộn tới lát đầu → chạm tâm trên phim → chỉnh R → bấm "Thêm lát khóa". Lặp lại cho lát giữa/cuối.</div>
+            <div class="row">
+              <div><label>X (%)</label><input id="kf-x" type="number" step="0.1" /></div>
+              <div><label>Y (%)</label><input id="kf-y" type="number" step="0.1" /></div>
+              <div><label>Bán kính R (%)</label><input id="kf-r" type="number" step="0.5" value="6" min="1" max="40" /></div>
+            </div>
+            <button class="btn btn-info" id="btn-add-kf" style="margin-top:8px;">+ Thêm lát khóa tại lát hiện tại</button>
+            <div id="kf-list" style="margin-top:8px;"></div>
+          </div>
+
+          <div id="area-mcq" class="hidden" style="margin-top:8px;">
+            <div class="row">
+              <div><label>Đáp án A</label><input id="mcq-a" /></div>
+              <div><label>Đáp án B</label><input id="mcq-b" /></div>
+              <div><label>Đáp án C</label><input id="mcq-c" /></div>
+              <div><label>Đáp án D</label><input id="mcq-d" /></div>
+            </div>
+            <div class="row">
+              <div>
+                <label>Đáp án đúng</label>
+                <select id="mcq-correct"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select>
+              </div>
+              <div style="display:flex; flex-direction:column; justify-content:end;">
+                <label><input id="mcq-use-pin" type="checkbox" style="width:auto;" /> Đặt ghim mũi tên trên phim</label>
+              </div>
+            </div>
+            <div id="mcq-pin-info" class="muted" style="margin-top:4px;"></div>
+          </div>
+
+          <div id="area-cl" class="hidden" style="margin-top:8px;">
+            <div id="cl-items-box"></div>
+            <button class="btn" id="btn-add-cl" style="margin-top:8px;">+ Thêm mục bảng kiểm</button>
+          </div>
+
+          <label>Giải thích (lưu nội bộ sau thi)</label>
+          <input id="q-exp" placeholder="Tùy chọn..." />
+
+          <button id="btn-save-q" class="btn btn-primary" style="width:100%; margin-top:12px;">Lưu câu hỏi &amp; đáp án vào Supabase</button>
+          <div id="q-msg"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Danh sách câu hỏi của ca đang chọn</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>#</th><th>Loại</th><th>Câu hỏi</th><th>Điểm</th><th>Thao tác</th></tr></thead>
+            <tbody id="q-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: SCORES -->
+    <div id="tab-scores" class="hidden">
+      <div class="card" style="display:flex; gap:10px; align-items:end; flex-wrap:wrap;">
+        <div style="flex:1; min-width:220px;">
+          <label style="margin-top:0;">Lọc theo ca bệnh</label>
+          <select id="s-case-select"></select>
+        </div>
+        <button id="btn-refresh-scores" class="btn btn-info">Tải lại điểm</button>
+        <button id="btn-export-csv" class="btn btn-primary">Xuất Excel (CSV)</button>
+      </div>
+      <div class="card" style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>MSSV</th><th>Họ tên</th><th>Ca bệnh</th><th>Điểm</th><th>Thời gian nộp</th><th>Chi tiết</th></tr></thead>
+          <tbody id="s-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const cfg = window.CT_CONFIG || {};
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const round2 = (n) => Math.round(n * 100) / 100;
+  const padFile = (z, total) => String(z).padStart(Math.max(3, String(total).length), "0") + ".webp";
+  const imgUrl = (c, w, z) => `${String(c.base_image_url).replace(/\/+$/, "")}/${w}/${padFile(z, c.total_slices)}`;
+  const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+  const state = {
+    cases: [],
+    curCase: null,
+    curWin: "soft_tissue",
+    curSlice: 1,
+    imgCache: new Map(),
+    mode: "mark",
+    zoom: 1, panX: 0, panY: 0,
+    boxClickStep: 0,
+    keyframes: [],
+    mcqPin: null,
+    previewKey: null,
+    submissions: [],
+    checklistItems: [
+      { key: "free_air", label: "Khí tự do ổ bụng", choicesText: "no:Không,yes:Có", expected: "no" },
+      { key: "free_fluid", label: "Dịch tự do ổ bụng", choicesText: "no:Không,yes:Có", expected: "no" },
+      { key: "lesion", label: "Tổn thương đích", choicesText: "normal:Bình thường,abnormal:Bất thường", expected: "abnormal" }
+    ]
+  };
+
+  function msg(elId, text, ok = false) {
+    $(elId).innerHTML = `<div class="${ok ? "msg-ok" : "msg-err"}">${esc(text)}</div>`;
+  }
+
+  // AUTH
+  async function checkAuth() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      $("view-login").classList.add("hidden");
+      $("view-app").classList.remove("hidden");
+      $("btn-logout").classList.remove("hidden");
+      await loadCases();
+      renderChecklistEditor();
+    } else {
+      $("view-login").classList.remove("hidden");
+      $("view-app").classList.add("hidden");
+      $("btn-logout").classList.add("hidden");
+    }
+  }
+  $("btn-login").addEventListener("click", async () => {
+    const { error } = await sb.auth.signInWithPassword({
+      email: $("login-email").value.trim(),
+      password: $("login-pass").value
+    });
+    if (error) {
+      $("login-err").textContent = "Sai email hoặc mật khẩu: " + error.message;
+      $("login-err").classList.remove("hidden");
+    } else {
+      $("login-err").classList.add("hidden");
+      checkAuth();
+    }
+  });
+  $("btn-logout").addEventListener("click", async () => { await sb.auth.signOut(); checkAuth(); });
+
+  // TABS
+  document.querySelectorAll("[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      ["tab-cases", "tab-questions", "tab-scores"].forEach((t) => $(t).classList.toggle("hidden", t !== btn.dataset.tab));
+      if (btn.dataset.tab === "tab-scores") loadScores();
+    });
+  });
+
+  // CASES
+  async function loadCases() {
+    const { data, error } = await sb.from("cases").select("*").order("created_at", { ascending: false });
+    if (error) { msg("case-msg", error.message); return; }
+    state.cases = data || [];
+    $("cases-tbody").innerHTML = state.cases.map((c) => `
+      <tr>
+        <td><b>${esc(c.title)}</b><div class="muted">${esc(c.base_image_url)}</div></td>
+        <td>${c.total_slices}</td>
+        <td>${c.is_published ? "Đang mở" : "Đang ẩn"}</td>
+        <td style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-info" data-open-q="${esc(c.id)}">Soạn câu hỏi</button>
+          <button class="btn" data-toggle-pub="${esc(c.id)}" data-pub="${c.is_published}">${c.is_published ? "Ẩn" : "Mở"}</button>
+          <button class="btn btn-danger" data-del-case="${esc(c.id)}">Xóa</button>
+        </td>
+      </tr>
+    `).join("") || '<tr><td colspan="4" class="muted">Chưa có ca bệnh nào.</td></tr>';
+
+    const opts = state.cases.map((c) => `<option value="${esc(c.id)}">${esc(c.title)} (${c.total_slices} lát)</option>`).join("");
+    $("q-case-select").innerHTML = opts || '<option value="">(Chưa có ca bệnh)</option>';
+    $("s-case-select").innerHTML = '<option value="">-- Tất cả ca bệnh --</option>' + opts;
+
+    $("cases-tbody").querySelectorAll("[data-open-q]").forEach((b) => {
+      b.addEventListener("click", () => {
+        $("q-case-select").value = b.dataset.openQ;
+        document.querySelector('[data-tab="tab-questions"]').click();
+        selectAuthorCase(b.dataset.openQ);
+      });
+    });
+    $("cases-tbody").querySelectorAll("[data-toggle-pub]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        await sb.from("cases").update({ is_published: b.dataset.pub !== "true" }).eq("id", b.dataset.togglePub);
+        loadCases();
+      });
+    });
+    $("cases-tbody").querySelectorAll("[data-del-case]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        if (!confirm("Xóa ca bệnh này sẽ xóa toàn bộ câu hỏi và điểm số liên quan. Tiếp tục?")) return;
+        await sb.from("cases").delete().eq("id", b.dataset.delCase);
+        loadCases();
+      });
+    });
+
+    if (state.cases.length && !state.curCase) selectAuthorCase(state.cases[0].id);
+  }
+
+  $("btn-save-case").addEventListener("click", async () => {
+    const title = $("c-title").value.trim();
+    const total = Number($("c-slices").value);
+    const url = $("c-url").value.trim().replace(/\/+$/, "");
+    const wins = [...document.querySelectorAll(".c-win:checked")].map((el) => el.value);
+    if (!title || !total || !url || !wins.length) {
+      msg("case-msg", "Vui lòng nhập tên ca, số lát, đường dẫn ảnh và chọn ít nhất 1 cửa sổ.");
+      return;
+    }
+    const { error } = await sb.from("cases").insert({
+      title, total_slices: total, base_image_url: url,
+      clinical_vignette: $("c-vignette").value.trim() || null,
+      windows: wins, is_published: true
+    });
+    if (error) { msg("case-msg", error.message); return; }
+    $("c-title").value = ""; $("c-vignette").value = "";
+    msg("case-msg", "Đã thêm ca bệnh thành công!", true);
+    loadCases();
+  });
+
+  // AUTHOR VIEWER
+  function selectAuthorCase(caseId) {
+    const c = state.cases.find((x) => x.id === caseId);
+    if (!c) return;
+    state.curCase = c;
+    state.imgCache.clear();
+    const wins = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
+    state.curWin = wins[0];
+    state.curSlice = Math.max(1, Math.round(c.total_slices / 2));
+    state.zoom = 1; state.panX = 0; state.panY = 0;
+    state.previewKey = null;
+    $("a-slider").max = c.total_slices;
+    $("q-preload-status").textContent = "";
+    renderAuthorWinBtns(wins);
+    applyAuthorTransform();
+    setAuthorSlice(state.curSlice);
+    loadQuestionsForCase(c.id);
+  }
+  $("q-case-select").addEventListener("change", (e) => selectAuthorCase(e.target.value));
+
+  function renderAuthorWinBtns(wins) {
+    $("a-win-btns").innerHTML = wins.map((w) =>
+      `<button class="btn ${w === state.curWin ? "active" : ""}" data-awin="${esc(w)}">${esc(w)}</button>`
+    ).join("");
+    $("a-win-btns").querySelectorAll("[data-awin]").forEach((b) => {
+      b.addEventListener("click", () => { state.curWin = b.dataset.awin; renderAuthorWinBtns(wins); setAuthorSlice(state.curSlice); });
+    });
+  }
+
+  function setAuthorSlice(z) {
+    if (!state.curCase) return;
+    state.curSlice = Math.max(1, Math.min(state.curCase.total_slices, Math.round(z)));
+    const key = `${state.curWin}:${state.curSlice}`;
+    $("a-img").src = state.imgCache.get(key) || imgUrl(state.curCase, state.curWin, state.curSlice);
+    $("a-slider").value = state.curSlice;
+    $("a-slice-badge").textContent = `Lát ${state.curSlice} / ${state.curCase.total_slices}`;
+    renderAuthorOverlay();
+  }
+
+  $("btn-q-preload").addEventListener("click", async () => {
+    if (!state.curCase) return;
+    const c = state.curCase;
+    const wins = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
+    const tasks = [];
+    for (const w of wins) for (let z = 1; z <= c.total_slices; z++) tasks.push({ w, z, url: imgUrl(c, w, z) });
+    let done = 0, idx = 0;
+    const worker = async () => {
+      while (idx < tasks.length) {
+        const t = tasks[idx++];
+        await new Promise((r) => {
+          const im = new Image();
+          im.onload = () => { state.imgCache.set(`${t.w}:${t.z}`, im.src); done++; $("q-preload-status").textContent = `Đã tải ${done}/${tasks.length}`; r(); };
+          im.onerror = () => { done++; $("q-preload-status").textContent = `Đã tải ${done}/${tasks.length}`; r(); };
+          im.src = t.url;
+        });
+      }
+    };
+    await Promise.all(Array.from({ length: 10 }, worker));
+  });
+
+  function applyAuthorTransform() {
+    $("a-stage").style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+  }
+  $("a-slider").addEventListener("input", (e) => setAuthorSlice(Number(e.target.value)));
+  $("a-prev").addEventListener("click", () => setAuthorSlice(state.curSlice - 1));
+  $("a-next").addEventListener("click", () => setAuthorSlice(state.curSlice + 1));
+  $("a-zoom-in").addEventListener("click", () => { state.zoom = Math.min(5, state.zoom * 1.25); applyAuthorTransform(); });
+  $("a-zoom-out").addEventListener("click", () => { state.zoom = Math.max(0.5, state.zoom / 1.25); applyAuthorTransform(); });
+  $("a-zoom-reset").addEventListener("click", () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyAuthorTransform(); });
+
+  $("a-mode-mark").addEventListener("click", () => { state.mode = "mark"; $("a-mode-mark").classList.add("active"); $("a-mode-pan").classList.remove("active"); $("a-viewport").style.touchAction = "pan-y"; });
+  $("a-mode-pan").addEventListener("click", () => { state.mode = "pan"; $("a-mode-pan").classList.add("active"); $("a-mode-mark").classList.remove("active"); $("a-viewport").style.touchAction = "none"; });
+
+  let aDrag = null;
+  $("a-viewport").addEventListener("wheel", (e) => { e.preventDefault(); setAuthorSlice(state.curSlice + (e.deltaY > 0 ? 1 : -1)); }, { passive: false });
+  $("a-viewport").addEventListener("pointerdown", (e) => { aDrag = { x: e.clientX, y: e.clientY, px: state.panX, py: state.panY }; });
+  $("a-viewport").addEventListener("pointermove", (e) => {
+    if (!aDrag || state.mode !== "pan") return;
+    state.panX = aDrag.px + (e.clientX - aDrag.x);
+    state.panY = aDrag.py + (e.clientY - aDrag.y);
+    applyAuthorTransform();
+  });
+  $("a-viewport").addEventListener("pointerup", (e) => {
+    if (!aDrag) return;
+    const dist = Math.hypot(e.clientX - aDrag.x, e.clientY - aDrag.y);
+    aDrag = null;
+    if (state.mode !== "mark" || dist >= 8) return;
+    const rect = $("a-stage").getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = round2(((e.clientX - rect.left) / rect.width) * 100);
+    const y = round2(((e.clientY - rect.top) / rect.height) * 100);
+    if (x < 0 || x > 100 || y < 0 || y > 100) return;
+
+    state.previewKey = null;
+    $("a-coord-hint").textContent = `Vừa chọn: x=${x}%, y=${y}%, lát=${state.curSlice}`;
+    const t = $("q-type").value;
+    if (t === "circle_range") { $("cir-x").value = x; $("cir-y").value = y; }
+    else if (t === "box_range") {
+      if (state.boxClickStep === 0) {
+        $("box-xmin").value = x; $("box-ymin").value = y;
+        $("box-xmax").value = x; $("box-ymax").value = y;
+        state.boxClickStep = 1;
+      } else {
+        const x1 = Number($("box-xmin").value), y1 = Number($("box-ymin").value);
+        $("box-xmin").value = Math.min(x1, x); $("box-xmax").value = Math.max(x1, x);
+        $("box-ymin").value = Math.min(y1, y); $("box-ymax").value = Math.max(y1, y);
+        state.boxClickStep = 0;
+      }
+    } else if (t === "keyframe_interp") { $("kf-x").value = x; $("kf-y").value = y; }
+    else if (t === "mcq" && $("mcq-use-pin").checked) {
+      state.mcqPin = { x, y, z: state.curSlice };
+      $("mcq-pin-info").textContent = `Đã đặt ghim mũi tên tại x=${x}%, y=${y}%, lát ${state.curSlice}`;
+    }
+    renderAuthorOverlay();
+  });
+
+  function interpolateKF(kfs, z) {
+    if (!kfs.length) return null;
+    const low = [...kfs].filter((k) => k.z <= z).sort((a, b) => b.z - a.z)[0];
+    const high = [...kfs].filter((k) => k.z >= z).sort((a, b) => a.z - b.z)[0];
+    if (!low || !high) return null;
+    const t = high.z === low.z ? 0 : (z - low.z) / (high.z - low.z);
+    return {
+      x: low.x + t * (high.x - low.x),
+      y: low.y + t * (high.y - low.y),
+      r: low.r + t * (high.r - low.r),
+      exact: high.z === low.z
+    };
+  }
+
+  function drawOverlayShape(type, ans, pin) {
+    const z = state.curSlice;
+    if (type === "circle_range" && ans && ans.x !== undefined) {
+      const inR = z >= Number(ans.z_min) && z <= Number(ans.z_max);
+      return `<circle cx="${ans.x}" cy="${ans.y}" r="${ans.r}" fill="${inR ? "rgba(16,185,129,0.22)" : "none"}" stroke="${inR ? "#10b981" : "#94a3b8"}" stroke-width="0.8" ${inR ? "" : 'stroke-dasharray="2,2"'}/>`;
+    }
+    if (type === "box_range" && ans && ans.x_min !== undefined) {
+      const inR = z >= Number(ans.z_min) && z <= Number(ans.z_max);
+      const w = Math.max(0, ans.x_max - ans.x_min), h = Math.max(0, ans.y_max - ans.y_min);
+      return `<rect x="${ans.x_min}" y="${ans.y_min}" width="${w}" height="${h}" fill="${inR ? "rgba(56,189,248,0.22)" : "none"}" stroke="${inR ? "#38bdf8" : "#94a3b8"}" stroke-width="0.8" ${inR ? "" : 'stroke-dasharray="2,2"'}/>`;
+    }
+    if (type === "keyframe_interp" && ans && Array.isArray(ans.keyframes)) {
+      const ip = interpolateKF(ans.keyframes, z);
+      if (!ip) return "";
+      return `<circle cx="${ip.x}" cy="${ip.y}" r="${ip.r}" fill="rgba(245,158,11,0.22)" stroke="${ip.exact ? "#10b981" : "#f59e0b"}" stroke-width="0.8"/>`;
+    }
+    if (type === "mcq" && pin && Number(pin.z) === z) {
+      return `<circle cx="${pin.x}" cy="${pin.y}" r="2.6" fill="none" stroke="#f59e0b" stroke-width="0.9"/><circle cx="${pin.x}" cy="${pin.y}" r="0.8" fill="#f59e0b"/>`;
+    }
+    return "";
+  }
+
+  function renderAuthorOverlay() {
+    if (state.previewKey) {
+      $("a-overlay").innerHTML = drawOverlayShape(state.previewKey.type, state.previewKey.ans, state.previewKey.pin);
+      return;
+    }
+    const t = $("q-type").value;
+    let markup = "";
+    if (t === "circle_range" && $("cir-x").value !== "") {
+      markup = drawOverlayShape(t, {
+        x: Number($("cir-x").value), y: Number($("cir-y").value), r: Number($("cir-r").value || 6),
+        z_min: Number($("cir-zmin").value || 1), z_max: Number($("cir-zmax").value || 1)
+      });
+    } else if (t === "box_range" && $("box-xmin").value !== "") {
+      markup = drawOverlayShape(t, {
+        x_min: Number($("box-xmin").value), x_max: Number($("box-xmax").value),
+        y_min: Number($("box-ymin").value), y_max: Number($("box-ymax").value),
+        z_min: Number($("box-zmin").value || 1), z_max: Number($("box-zmax").value || 1)
+      });
+    } else if (t === "keyframe_interp") {
+      markup = drawOverlayShape(t, { keyframes: state.keyframes });
+      if ($("kf-x").value !== "") {
+        markup += `<circle cx="${Number($("kf-x").value)}" cy="${Number($("kf-y").value)}" r="${Number($("kf-r").value || 6)}" fill="none" stroke="#38bdf8" stroke-width="0.7" stroke-dasharray="1.5,1.5"/>`;
+      }
+    } else if (t === "mcq" && state.mcqPin) {
+      markup = drawOverlayShape(t, null, state.mcqPin);
+    }
+    $("a-overlay").innerHTML = markup;
+  }
+
+  // Form controls
+  $("q-type").addEventListener("change", () => {
+    const t = $("q-type").value;
+    state.previewKey = null;
+    $("area-circle").classList.toggle("hidden", t !== "circle_range");
+    $("area-box").classList.toggle("hidden", t !== "box_range");
+    $("area-kf").classList.toggle("hidden", t !== "keyframe_interp");
+    $("area-mcq").classList.toggle("hidden", t !== "mcq");
+    $("area-cl").classList.toggle("hidden", t !== "checklist");
+    renderAuthorOverlay();
+  });
+  ["cir-x", "cir-y", "cir-r", "cir-zmin", "cir-zmax", "box-xmin", "box-xmax", "box-ymin", "box-ymax", "box-zmin", "box-zmax", "kf-x", "kf-y", "kf-r"].forEach((id) => {
+    $(id).addEventListener("input", () => { state.previewKey = null; renderAuthorOverlay(); });
+  });
+  $("btn-cir-zmin").addEventListener("click", () => { $("cir-zmin").value = state.curSlice; renderAuthorOverlay(); });
+  $("btn-cir-zmax").addEventListener("click", () => { $("cir-zmax").value = state.curSlice; renderAuthorOverlay(); });
+  $("btn-box-zmin").addEventListener("click", () => { $("box-zmin").value = state.curSlice; renderAuthorOverlay(); });
+  $("btn-box-zmax").addEventListener("click", () => { $("box-zmax").value = state.curSlice; renderAuthorOverlay(); });
+
+  function renderKeyframes() {
+    state.keyframes.sort((a, b) => a.z - b.z);
+    $("kf-list").innerHTML = state.keyframes.map((k, i) => `
+      <span class="kf-pill">Lát ${k.z} (${k.x}%, ${k.y}%, r=${k.r})
+        <button class="btn" style="padding:1px 6px;" data-del-kf="${i}">×</button>
+      </span>`).join("");
+    $("kf-list").querySelectorAll("[data-del-kf]").forEach((b) => {
+      b.addEventListener("click", () => { state.keyframes.splice(Number(b.dataset.delKf), 1); renderKeyframes(); renderAuthorOverlay(); });
+    });
+  }
+  $("btn-add-kf").addEventListener("click", () => {
+    if ($("kf-x").value === "" || $("kf-y").value === "") { msg("q-msg", "Hãy chạm 1 điểm trên phim CT trước khi thêm lát khóa."); return; }
+    state.keyframes = state.keyframes.filter((k) => k.z !== state.curSlice);
+    state.keyframes.push({ z: state.curSlice, x: Number($("kf-x").value), y: Number($("kf-y").value), r: Number($("kf-r").value || 6) });
+    $("q-msg").innerHTML = "";
+    renderKeyframes();
+    renderAuthorOverlay();
+  });
+
+  function renderChecklistEditor() {
+    $("cl-items-box").innerHTML = state.checklistItems.map((it, i) => `
+      <div class="cl-item">
+        <div class="row">
+          <div><label>Mã (key)</label><input data-cli="${i}" data-f="key" value="${esc(it.key)}" /></div>
+          <div><label>Nhãn hiển thị</label><input data-cli="${i}" data-f="label" value="${esc(it.label)}" /></div>
+        </div>
+        <div class="row">
+          <div><label>Lựa chọn (giá_trị:Nhãn,...)</label><input data-cli="${i}" data-f="choicesText" value="${esc(it.choicesText)}" /></div>
+          <div><label>Đáp án đúng (giá_trị)</label><input data-cli="${i}" data-f="expected" value="${esc(it.expected)}" /></div>
+        </div>
+        <button class="btn btn-danger" style="margin-top:6px;" data-del-cl="${i}">Xóa mục</button>
+      </div>
+    `).join("");
+    $("cl-items-box").querySelectorAll("[data-cli]").forEach((inp) => {
+      inp.addEventListener("input", () => { state.checklistItems[Number(inp.dataset.cli)][inp.dataset.f] = inp.value; });
+    });
+    $("cl-items-box").querySelectorAll("[data-del-cl]").forEach((b) => {
+      b.addEventListener("click", () => { state.checklistItems.splice(Number(b.dataset.delCl), 1); renderChecklistEditor(); });
+    });
+  }
+  $("btn-add-cl").addEventListener("click", () => {
+    state.checklistItems.push({ key: "item_" + (state.checklistItems.length + 1), label: "Mục mới", choicesText: "no:Không,yes:Có", expected: "no" });
+    renderChecklistEditor();
+  });
+
+  // SAVE QUESTION + ANSWER KEY
+  $("btn-save-q").addEventListener("click", async () => {
+    if (!state.curCase) { msg("q-msg", "Hãy tạo/chọn ca bệnh trước."); return; }
+    const prompt = $("q-prompt").value.trim();
+    const qType = $("q-type").value;
+    if (!prompt) { msg("q-msg", "Vui lòng nhập nội dung câu hỏi."); return; }
+
+    let options = null, answerData = null;
+    if (qType === "circle_range") {
+      if ($("cir-x").value === "" || $("cir-y").value === "") { msg("q-msg", "Hãy chạm chọn tâm vùng tròn trên phim."); return; }
+      const zmin = Number($("cir-zmin").value), zmax = Number($("cir-zmax").value);
+      answerData = { x: Number($("cir-x").value), y: Number($("cir-y").value), r: Number($("cir-r").value || 6), z_min: Math.min(zmin, zmax), z_max: Math.max(zmin, zmax) };
+    } else if (qType === "box_range") {
+      if ($("box-xmin").value === "" || $("box-xmax").value === "") { msg("q-msg", "Hãy chạm 2 góc hộp trên phim."); return; }
+      const zmin = Number($("box-zmin").value), zmax = Number($("box-zmax").value);
+      answerData = {
+        x_min: Number($("box-xmin").value), x_max: Number($("box-xmax").value),
+        y_min: Number($("box-ymin").value), y_max: Number($("box-ymax").value),
+        z_min: Math.min(zmin, zmax), z_max: Math.max(zmin, zmax)
+      };
+    } else if (qType === "keyframe_interp") {
+      if (state.keyframes.length < 2) { msg("q-msg", "Cần ít nhất 2 lát khóa để nội suy."); return; }
+      answerData = { keyframes: [...state.keyframes].sort((a, b) => a.z - b.z) };
+    } else if (qType === "mcq") {
+      const choices = ["a", "b", "c", "d"].map((k) => ({ key: k.toUpperCase(), text: $(`mcq-${k}`).value.trim() })).filter((c) => c.text);
+      if (choices.length < 2) { msg("q-msg", "Nhập ít nhất 2 lựa chọn đáp án."); return; }
+      options = { choices };
+      if ($("mcq-use-pin").checked && state.mcqPin) options.pin = state.mcqPin;
+      answerData = { correct: $("mcq-correct").value };
+    } else if (qType === "checklist") {
+      const items = [], expected = {};
+      for (const it of state.checklistItems) {
+        const k = it.key.trim();
+        if (!k || !it.label.trim()) continue;
+        const choices = it.choicesText.split(",").map((pair) => {
+          const [v, l] = pair.split(":");
+          return { value: (v || "").trim(), label: (l || v || "").trim() };
+        }).filter((c) => c.value);
+        items.push({ key: k, label: it.label.trim(), choices });
+        expected[k] = it.expected.trim();
+      }
+      if (!items.length) { msg("q-msg", "Bảng kiểm phải có ít nhất 1 mục."); return; }
+      options = { items };
+      answerData = { expected };
+    }
+
+    const { data: qRow, error: qErr } = await sb.from("questions").insert({
+      case_id: state.curCase.id,
+      order_index: Number($("q-order").value || 1),
+      question_type: qType,
+      prompt, options,
+      points: Number($("q-points").value || 1)
+    }).select().single();
+
+    if (qErr) { msg("q-msg", "Lỗi tạo câu hỏi: " + qErr.message); return; }
+
+    const { error: aErr } = await sb.from("answer_keys").insert({
+      question_id: qRow.id, answer_data: answerData, explanation: $("q-exp").value.trim() || null
+    });
+    if (aErr) {
+      await sb.from("questions").delete().eq("id", qRow.id);
+      msg("q-msg", "Lỗi lưu đáp án (đã hoàn tác): " + aErr.message);
+      return;
+    }
+
+    $("q-prompt").value = ""; $("q-exp").value = "";
+    $("q-order").value = Number($("q-order").value || 1) + 1;
+    state.keyframes = []; renderKeyframes();
+    state.mcqPin = null; $("mcq-pin-info").textContent = "";
+    msg("q-msg", "Đã lưu câu hỏi và khóa đáp án an toàn trên server!", true);
+    loadQuestionsForCase(state.curCase.id);
+  });
+
+  async function loadQuestionsForCase(caseId) {
+    const { data, error } = await sb.from("questions").select("*, answer_keys(*)").eq("case_id", caseId).order("order_index", { ascending: true });
+    if (error) { $("q-tbody").innerHTML = `<tr><td colspan="5">${esc(error.message)}</td></tr>`; return; }
+    const rows = data || [];
+    $("q-order").value = rows.length + 1;
+    $("q-tbody").innerHTML = rows.map((q) => `
+      <tr>
+        <td>${q.order_index}</td>
+        <td><code>${esc(q.question_type)}</code></td>
+        <td>${esc(q.prompt)}</td>
+        <td>${q.points}</td>
+        <td style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-info" data-preview-q="${esc(q.id)}">Xem đáp án</button>
+          <button class="btn btn-danger" data-del-q="${esc(q.id)}">Xóa</button>
+        </td>
+      </tr>
+    `).join("") || '<tr><td colspan="5" class="muted">Chưa có câu hỏi nào.</td></tr>';
+
+    $("q-tbody").querySelectorAll("[data-preview-q]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const q = rows.find((x) => x.id === b.dataset.previewQ);
+        if (!q) return;
+        const ak = Array.isArray(q.answer_keys) ? q.answer_keys[0] : q.answer_keys;
+        if (!ak) return;
+        state.previewKey = { type: q.question_type, ans: ak.answer_data, pin: q.options && q.options.pin };
+        if (ak.answer_data.z_min) setAuthorSlice(Number(ak.answer_data.z_min));
+        else if (ak.answer_data.keyframes && ak.answer_data.keyframes[0]) setAuthorSlice(ak.answer_data.keyframes[0].z);
+        else if (q.options && q.options.pin) setAuthorSlice(Number(q.options.pin.z));
+        else renderAuthorOverlay();
+      });
+    });
+    $("q-tbody").querySelectorAll("[data-del-q]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        if (!confirm("Xóa câu hỏi này?")) return;
+        await sb.from("questions").delete().eq("id", b.dataset.delQ);
+        loadQuestionsForCase(caseId);
+      });
+    });
+  }
+
+  // SCORES & EXPORT
+  async function loadScores() {
+    let query = sb.from("submissions").select("*, cases(title)").order("submitted_at", { ascending: false });
+    const filterCase = $("s-case-select").value;
+    if (filterCase) query = query.eq("case_id", filterCase);
+    const { data, error } = await query;
+    if (error) { $("s-tbody").innerHTML = `<tr><td colspan="6">${esc(error.message)}</td></tr>`; return; }
+    state.submissions = data || [];
+    $("s-tbody").innerHTML = state.submissions.map((s) => `
+      <tr>
+        <td><b>${esc(s.student_id)}</b></td>
+        <td>${esc(s.student_name)}</td>
+        <td>${esc(s.cases ? s.cases.title : "")}</td>
+        <td><b>${s.total_score} / ${s.max_score}</b></td>
+        <td>${esc(new Date(s.submitted_at).toLocaleString("vi-VN"))}</td>
+        <td class="muted">${(s.details || []).map((d, i) => `C${i + 1}: ${d.earned}`).join(" | ")}</td>
+      </tr>
+    `).join("") || '<tr><td colspan="6" class="muted">Chưa có bài nộp nào.</td></tr>';
+  }
+  $("btn-refresh-scores").addEventListener("click", loadScores);
+  $("s-case-select").addEventListener("change", loadScores);
+  $("btn-export-csv").addEventListener("click", () => {
+    const header = ["MSSV", "Ho ten", "Ca benh", "Diem", "Diem toi da", "Thoi gian nop", "Chi tiet"];
+    const lines = [header.map(csvCell).join(",")];
+    state.submissions.forEach((s) => {
+      const det = (s.details || []).map((d, i) => `C${i + 1}: ${d.earned}/${d.max_points}`).join(" | ");
+      lines.push([s.student_id, s.student_name, s.cases ? s.cases.title : "", s.total_score, s.max_score, new Date(s.submitted_at).toLocaleString("vi-VN"), det].map(csvCell).join(","));
+    });
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "bang-diem-ct-bung.csv";
+    a.click();
+  });
+
+  checkAuth();
+})();
+</script>
+</body>
+</html>
