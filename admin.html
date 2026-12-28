@@ -316,9 +316,10 @@
         <button id="btn-refresh-scores" type="button" class="btn btn-info">Tải lại điểm</button>
         <button id="btn-export-csv" type="button" class="btn btn-primary">Xuất Excel (CSV)</button>
       </div>
+      <div id="s-msg" style="margin-bottom:10px;"></div>
       <div class="card" style="overflow-x:auto;">
         <table>
-          <thead><tr><th>MSSV</th><th>Họ tên</th><th>Ca bệnh</th><th>Điểm</th><th>Thời gian nộp</th><th>Chi tiết</th></tr></thead>
+          <thead><tr><th>MSSV</th><th>Họ tên</th><th>Ca bệnh</th><th>Điểm</th><th>Thời gian nộp</th><th>Chi tiết</th><th>Thao tác</th></tr></thead>
           <tbody id="s-tbody"></tbody>
         </table>
       </div>
@@ -521,7 +522,10 @@
       document.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       ["tab-cases", "tab-questions", "tab-scores"].forEach((t) => $(t).classList.toggle("hidden", t !== btn.dataset.tab));
-      if (btn.dataset.tab === "tab-scores") loadScores();
+      if (btn.dataset.tab === "tab-scores") {
+        $("s-msg").innerHTML = "";
+        loadScores();
+      }
     });
   });
 
@@ -1046,7 +1050,7 @@
     const filterCase = $("s-case-select").value;
     if (filterCase) query = query.eq("case_id", filterCase);
     const { data, error } = await query;
-    if (error) { $("s-tbody").innerHTML = `<tr><td colspan="6">${esc(error.message)}</td></tr>`; return; }
+    if (error) { $("s-tbody").innerHTML = `<tr><td colspan="7">${esc(error.message)}</td></tr>`; return; }
     state.submissions = data || [];
     $("s-tbody").innerHTML = state.submissions.map((s) => `
       <tr>
@@ -1056,11 +1060,41 @@
         <td><b>${s.total_score} / ${s.max_score}</b></td>
         <td>${esc(new Date(s.submitted_at).toLocaleString("vi-VN"))}</td>
         <td class="muted">${(s.details || []).map((d, i) => `C${i + 1}: ${d.earned}`).join(" | ")}</td>
+        <td><button type="button" class="btn btn-danger" data-del-sub="${esc(s.id)}">Xóa</button></td>
       </tr>
-    `).join("") || '<tr><td colspan="6" class="muted">Chưa có bài nộp nào.</td></tr>';
+    `).join("") || '<tr><td colspan="7" class="muted">Chưa có bài nộp nào.</td></tr>';
+
+    $("s-tbody").querySelectorAll("[data-del-sub]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const sub = state.submissions.find((x) => String(x.id) === b.dataset.delSub);
+        if (!sub) return;
+        const caseTitle = sub.cases ? sub.cases.title : "";
+        if (!confirm(`Xóa bài nộp của ${sub.student_name} (${sub.student_id})${caseTitle ? " — " + caseTitle : ""}?\nSau khi xóa, học viên có thể nộp lại bài.`)) return;
+
+        b.disabled = true;
+        const { data: deleted, error: delErr } = await sb
+          .from("submissions")
+          .delete()
+          .eq("id", sub.id)
+          .select("id");
+
+        if (delErr) {
+          b.disabled = false;
+          msg("s-msg", "Lỗi xóa bài nộp: " + delErr.message);
+          return;
+        }
+        if (!deleted || !deleted.length) {
+          b.disabled = false;
+          msg("s-msg", "Chưa xóa được bài nộp (do thiếu quyền DELETE trong RLS bảng submissions trên Supabase). Hãy chạy SQL mở quyền.");
+          return;
+        }
+        msg("s-msg", `Đã xóa bài nộp của ${sub.student_name} (${sub.student_id}). Học viên có thể nộp lại bài ngay.`, true);
+        await loadScores();
+      });
+    });
   }
-  $("btn-refresh-scores").addEventListener("click", loadScores);
-  $("s-case-select").addEventListener("change", loadScores);
+  $("btn-refresh-scores").addEventListener("click", () => { $("s-msg").innerHTML = ""; loadScores(); });
+  $("s-case-select").addEventListener("change", () => { $("s-msg").innerHTML = ""; loadScores(); });
   $("btn-export-csv").addEventListener("click", () => {
     const header = ["MSSV", "Ho ten", "Ca benh", "Diem", "Diem toi da", "Thoi gian nop", "Chi tiet"];
     const lines = [header.map(csvCell).join(",")];
