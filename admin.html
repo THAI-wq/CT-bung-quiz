@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Quản trị Giảng viên — CT Scan Bụng</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js"></script>
@@ -20,6 +20,8 @@
     .container { max-width: 1280px; margin: 0 auto; padding: 14px; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
     .btn { border: 1px solid var(--line); background: #263449; color: var(--text); padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .btn:hover { filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #052e16; }
     .btn-info { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
     .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
@@ -35,15 +37,26 @@
     .author-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); gap: 14px; }
     @media (max-width: 920px) { .author-layout { grid-template-columns: 1fr; } }
     #a-viewport {
-      width: 100%; height: 60vh; min-height: 280px; background: #000; border-radius: 8px;
+      width: 100%; height: 60vh; min-height: 280px; max-height: 680px; background: #000; border-radius: 8px;
       overflow: hidden; display: flex; align-items: center; justify-content: center;
-      user-select: none; -webkit-user-select: none;
+      position: relative; user-select: none; -webkit-user-select: none; touch-action: pan-y;
     }
-    #a-stage { position: relative; display: inline-block; line-height: 0; cursor: crosshair; }
-    #a-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 60vh; pointer-events: none; }
-    #a-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #a-stage {
+      position: relative; display: inline-block; line-height: 0;
+      transform-origin: center center; cursor: crosshair;
+    }
+    #a-stage.pan-mode { cursor: grab; }
+    #a-img {
+      display: block; width: auto; height: auto; max-width: 100%; max-height: 60vh;
+      pointer-events: none;
+      transform: scaleY(-1); /* Lật dọc ảnh cho đúng chiều giải phẫu — xóa dòng này nếu đã xuất lại ảnh gốc bằng Python */
+    }
+    #a-overlay {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 2;
+    }
     .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-    .slider-row input[type="range"] { flex: 1; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent2); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; }
     .muted { color: var(--muted); font-size: 13px; }
@@ -69,10 +82,10 @@
   <div id="view-login" class="container" style="max-width:420px; margin-top:40px;">
     <div class="card">
       <h2 style="margin-top:0;">Đăng nhập Giảng viên</h2>
-      <label>Email</label>
-      <input id="login-email" type="email" placeholder="giangvien@email.com" />
-      <label>Mật khẩu</label>
-      <input id="login-pass" type="password" placeholder="••••••••" />
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" autocomplete="username" placeholder="giangvien@email.com" />
+      <label for="login-pass">Mật khẩu</label>
+      <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••" />
       <button id="btn-login" class="btn btn-primary" style="width:100%; margin-top:12px;">Đăng nhập</button>
       <div id="login-err" class="msg-err hidden"></div>
     </div>
@@ -92,17 +105,17 @@
         <h3 style="margin-top:0;">Thêm ca bệnh mới</h3>
         <div class="row">
           <div>
-            <label>Tên ca bệnh *</label>
+            <label for="c-title">Tên ca bệnh *</label>
             <input id="c-title" placeholder="Ca 01: Khảo sát tụy bình thường" />
           </div>
           <div>
-            <label>Tổng số lát cắt (từ metadata.json) *</label>
-            <input id="c-slices" type="number" min="1" placeholder="218" />
+            <label for="c-slices">Tổng số lát cắt (từ metadata.json) *</label>
+            <input id="c-slices" type="number" min="1" placeholder="426" />
           </div>
         </div>
-        <label>Đường dẫn gốc thư mục ảnh WebP (base_image_url) *</label>
-        <input id="c-url" placeholder="https://xxxx.supabase.co/storage/v1/object/public/ct-images/case_01 hoặc ./case_01" />
-        <label>Tóm tắt lâm sàng</label>
+        <label for="c-url">Đường dẫn gốc thư mục ảnh WebP (base_image_url) *</label>
+        <input id="c-url" placeholder="https://qeqrkfloinsxegxhgpvi.supabase.co/storage/v1/object/public/CT-images/case_01" />
+        <label for="c-vignette">Tóm tắt lâm sàng</label>
         <textarea id="c-vignette" placeholder="Bệnh nhân nam 50 tuổi, đau thượng vị..."></textarea>
         <label>Các cửa sổ ảnh đã xuất</label>
         <div class="win-checks">
@@ -129,7 +142,7 @@
     <div id="tab-questions" class="hidden">
       <div class="card" style="display:flex; gap:10px; align-items:end; flex-wrap:wrap;">
         <div style="flex:1; min-width:220px;">
-          <label style="margin-top:0;">Chọn ca bệnh để soạn câu hỏi</label>
+          <label for="q-case-select" style="margin-top:0;">Chọn ca bệnh để soạn câu hỏi</label>
           <select id="q-case-select"></select>
         </div>
         <button id="btn-q-preload" class="btn btn-info">Tải trước toàn bộ lát</button>
@@ -157,11 +170,12 @@
             <input type="range" id="a-slider" min="1" max="1" value="1" />
             <button class="btn" id="a-next">+</button>
           </div>
-          <div style="display:flex; justify-content:space-between; gap:6px; margin-top:8px; flex-wrap:wrap;">
-            <div style="display:flex; gap:6px;">
+          <div style="display:flex; justify-content:space-between; gap:6px; margin-top:8px; flex-wrap:wrap; align-items:center;">
+            <div style="display:flex; gap:6px; align-items:center;">
               <button class="btn" id="a-zoom-out">−</button>
-              <button class="btn" id="a-zoom-reset">Vừa khung</button>
+              <span id="a-zoom-text" class="muted">100%</span>
               <button class="btn" id="a-zoom-in">+</button>
+              <button class="btn" id="a-zoom-reset">Vừa khung</button>
             </div>
             <span id="a-coord-hint" class="muted">Chạm vào phim để lấy tọa độ (x%, y%, lát)</span>
           </div>
@@ -171,15 +185,15 @@
           <h3 style="margin-top:0;">Thêm câu hỏi mới</h3>
           <div class="row">
             <div>
-              <label>Thứ tự</label>
+              <label for="q-order">Thứ tự</label>
               <input id="q-order" type="number" value="1" min="1" />
             </div>
             <div>
-              <label>Điểm</label>
+              <label for="q-points">Điểm</label>
               <input id="q-points" type="number" value="1" min="0.25" step="0.25" />
             </div>
           </div>
-          <label>Loại câu hỏi</label>
+          <label for="q-type">Loại câu hỏi</label>
           <select id="q-type">
             <option value="circle_range">Vùng tròn 1 lát + khoảng lát (circle_range)</option>
             <option value="box_range">Khung chữ nhật + khoảng lát (box_range)</option>
@@ -187,22 +201,22 @@
             <option value="mcq">Trắc nghiệm / Ghim ngược (mcq)</option>
             <option value="checklist">Bảng kiểm đọc hệ thống (checklist)</option>
           </select>
-          <label>Nội dung câu hỏi *</label>
+          <label for="q-prompt">Nội dung câu hỏi *</label>
           <textarea id="q-prompt" placeholder="Ví dụ: Bấm chọn vị trí đầu tụy trên phim CT..."></textarea>
 
           <!-- Dynamic Answer Area -->
           <div id="area-circle" style="margin-top:8px;">
             <div class="muted">Chạm 1 điểm trên phim CT để đặt tâm hình tròn.</div>
             <div class="row">
-              <div><label>X (%)</label><input id="cir-x" type="number" step="0.1" /></div>
-              <div><label>Y (%)</label><input id="cir-y" type="number" step="0.1" /></div>
-              <div><label>Bán kính R (%)</label><input id="cir-r" type="number" step="0.5" value="6" min="1" max="40" /></div>
+              <div><label for="cir-x">X (%)</label><input id="cir-x" type="number" step="0.1" /></div>
+              <div><label for="cir-y">Y (%)</label><input id="cir-y" type="number" step="0.1" /></div>
+              <div><label for="cir-r">Bán kính R (%)</label><input id="cir-r" type="number" step="0.5" value="6" min="1" max="40" /></div>
             </div>
             <div class="row">
-              <div><label>Từ lát (z_min)</label><input id="cir-zmin" type="number" min="1" value="1" /></div>
-              <div><label>Đến lát (z_max)</label><input id="cir-zmax" type="number" min="1" value="10" /></div>
+              <div><label for="cir-zmin">Từ lát (z_min)</label><input id="cir-zmin" type="number" min="1" value="1" /></div>
+              <div><label for="cir-zmax">Đến lát (z_max)</label><input id="cir-zmax" type="number" min="1" value="10" /></div>
             </div>
-            <div style="display:flex; gap:6px; margin-top:6px;">
+            <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
               <button class="btn" id="btn-cir-zmin">z_min = lát hiện tại</button>
               <button class="btn" id="btn-cir-zmax">z_max = lát hiện tại</button>
             </div>
@@ -211,16 +225,16 @@
           <div id="area-box" class="hidden" style="margin-top:8px;">
             <div class="muted">Chạm 2 góc đối diện trên phim CT (góc 1 → góc 2).</div>
             <div class="row">
-              <div><label>x_min (%)</label><input id="box-xmin" type="number" step="0.1" /></div>
-              <div><label>x_max (%)</label><input id="box-xmax" type="number" step="0.1" /></div>
-              <div><label>y_min (%)</label><input id="box-ymin" type="number" step="0.1" /></div>
-              <div><label>y_max (%)</label><input id="box-ymax" type="number" step="0.1" /></div>
+              <div><label for="box-xmin">x_min (%)</label><input id="box-xmin" type="number" step="0.1" /></div>
+              <div><label for="box-xmax">x_max (%)</label><input id="box-xmax" type="number" step="0.1" /></div>
+              <div><label for="box-ymin">y_min (%)</label><input id="box-ymin" type="number" step="0.1" /></div>
+              <div><label for="box-ymax">y_max (%)</label><input id="box-ymax" type="number" step="0.1" /></div>
             </div>
             <div class="row">
-              <div><label>Từ lát (z_min)</label><input id="box-zmin" type="number" min="1" value="1" /></div>
-              <div><label>Đến lát (z_max)</label><input id="box-zmax" type="number" min="1" value="10" /></div>
+              <div><label for="box-zmin">Từ lát (z_min)</label><input id="box-zmin" type="number" min="1" value="1" /></div>
+              <div><label for="box-zmax">Đến lát (z_max)</label><input id="box-zmax" type="number" min="1" value="10" /></div>
             </div>
-            <div style="display:flex; gap:6px; margin-top:6px;">
+            <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
               <button class="btn" id="btn-box-zmin">z_min = lát hiện tại</button>
               <button class="btn" id="btn-box-zmax">z_max = lát hiện tại</button>
             </div>
@@ -229,9 +243,9 @@
           <div id="area-kf" class="hidden" style="margin-top:8px;">
             <div class="muted">Cuộn tới lát đầu → chạm tâm trên phim → chỉnh R → bấm "Thêm lát khóa". Lặp lại cho lát giữa/cuối.</div>
             <div class="row">
-              <div><label>X (%)</label><input id="kf-x" type="number" step="0.1" /></div>
-              <div><label>Y (%)</label><input id="kf-y" type="number" step="0.1" /></div>
-              <div><label>Bán kính R (%)</label><input id="kf-r" type="number" step="0.5" value="6" min="1" max="40" /></div>
+              <div><label for="kf-x">X (%)</label><input id="kf-x" type="number" step="0.1" /></div>
+              <div><label for="kf-y">Y (%)</label><input id="kf-y" type="number" step="0.1" /></div>
+              <div><label for="kf-r">Bán kính R (%)</label><input id="kf-r" type="number" step="0.5" value="6" min="1" max="40" /></div>
             </div>
             <button class="btn btn-info" id="btn-add-kf" style="margin-top:8px;">+ Thêm lát khóa tại lát hiện tại</button>
             <div id="kf-list" style="margin-top:8px;"></div>
@@ -239,18 +253,20 @@
 
           <div id="area-mcq" class="hidden" style="margin-top:8px;">
             <div class="row">
-              <div><label>Đáp án A</label><input id="mcq-a" /></div>
-              <div><label>Đáp án B</label><input id="mcq-b" /></div>
-              <div><label>Đáp án C</label><input id="mcq-c" /></div>
-              <div><label>Đáp án D</label><input id="mcq-d" /></div>
+              <div><label for="mcq-a">Đáp án A</label><input id="mcq-a" /></div>
+              <div><label for="mcq-b">Đáp án B</label><input id="mcq-b" /></div>
+              <div><label for="mcq-c">Đáp án C</label><input id="mcq-c" /></div>
+              <div><label for="mcq-d">Đáp án D</label><input id="mcq-d" /></div>
             </div>
             <div class="row">
               <div>
-                <label>Đáp án đúng</label>
+                <label for="mcq-correct">Đáp án đúng</label>
                 <select id="mcq-correct"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select>
               </div>
               <div style="display:flex; flex-direction:column; justify-content:end;">
-                <label><input id="mcq-use-pin" type="checkbox" style="width:auto;" /> Đặt ghim mũi tên trên phim</label>
+                <label style="display:inline-flex; gap:6px; align-items:center; color:var(--text); cursor:pointer;">
+                  <input id="mcq-use-pin" type="checkbox" style="width:auto;" /> Đặt ghim mũi tên trên phim
+                </label>
               </div>
             </div>
             <div id="mcq-pin-info" class="muted" style="margin-top:4px;"></div>
@@ -261,7 +277,7 @@
             <button class="btn" id="btn-add-cl" style="margin-top:8px;">+ Thêm mục bảng kiểm</button>
           </div>
 
-          <label>Giải thích (lưu nội bộ sau thi)</label>
+          <label for="q-exp">Giải thích (lưu nội bộ sau thi)</label>
           <input id="q-exp" placeholder="Tùy chọn..." />
 
           <button id="btn-save-q" class="btn btn-primary" style="width:100%; margin-top:12px;">Lưu câu hỏi &amp; đáp án vào Supabase</button>
@@ -284,7 +300,7 @@
     <div id="tab-scores" class="hidden">
       <div class="card" style="display:flex; gap:10px; align-items:end; flex-wrap:wrap;">
         <div style="flex:1; min-width:220px;">
-          <label style="margin-top:0;">Lọc theo ca bệnh</label>
+          <label for="s-case-select" style="margin-top:0;">Lọc theo ca bệnh</label>
           <select id="s-case-select"></select>
         </div>
         <button id="btn-refresh-scores" class="btn btn-info">Tải lại điểm</button>
@@ -301,14 +317,25 @@
 
 <script>
 (() => {
-  const cfg = window.CT_CONFIG || {};
-  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const round2 = (n) => Math.round(n * 100) / 100;
   const padFile = (z, total) => String(z).padStart(Math.max(3, String(total).length), "0") + ".webp";
   const imgUrl = (c, w, z) => `${String(c.base_image_url).replace(/\/+$/, "")}/${w}/${padFile(z, c.total_slices)}`;
   const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+  const cfg = window.CT_CONFIG || {};
+  const sbUrl = String(cfg.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const sbKey = String(cfg.SUPABASE_KEY || "").trim();
+
+  if (!sbUrl || !sbKey || sbUrl.includes("DAN_PROJECT")) {
+    $("login-err").textContent = "Bạn chưa điền SUPABASE_URL và SUPABASE_KEY hợp lệ trong file config.js.";
+    $("login-err").classList.remove("hidden");
+    $("btn-login").disabled = true;
+    return;
+  }
+
+  const sb = window.supabase.createClient(sbUrl, sbKey);
 
   const state = {
     cases: [],
@@ -334,6 +361,20 @@
     $(elId).innerHTML = `<div class="${ok ? "msg-ok" : "msg-err"}">${esc(text)}</div>`;
   }
 
+  function formatAuthError(errMsg) {
+    const raw = String(errMsg || "");
+    if (/Invalid login credentials/i.test(raw)) {
+      return "Sai email hoặc mật khẩu (kiểm tra lại tài khoản trong Authentication → Users).";
+    }
+    if (/Email not confirmed/i.test(raw)) {
+      return "Tài khoản chưa được xác nhận email. Vào Authentication → Users trên Supabase để xác nhận.";
+    }
+    if (/Invalid path/i.test(raw)) {
+      return "Đường dẫn SUPABASE_URL trong file config.js bị sai định dạng (không thêm đuôi /rest/v1/).";
+    }
+    return "Lỗi đăng nhập: " + raw;
+  }
+
   // AUTH
   async function checkAuth() {
     const { data: { session } } = await sb.auth.getSession();
@@ -346,21 +387,29 @@
     } else {
       $("view-login").classList.remove("hidden");
       $("view-app").classList.add("hidden");
+      $("btn-logout").classList.remove("hidden");
       $("btn-logout").classList.add("hidden");
     }
   }
-  $("btn-login").addEventListener("click", async () => {
+
+  async function doLogin() {
+    $("btn-login").disabled = true;
     const { error } = await sb.auth.signInWithPassword({
       email: $("login-email").value.trim(),
       password: $("login-pass").value
     });
+    $("btn-login").disabled = false;
     if (error) {
-      $("login-err").textContent = "Sai email hoặc mật khẩu: " + error.message;
+      $("login-err").textContent = formatAuthError(error.message);
       $("login-err").classList.remove("hidden");
     } else {
       $("login-err").classList.add("hidden");
       checkAuth();
     }
+  }
+  $("btn-login").addEventListener("click", doLogin);
+  ["login-email", "login-pass"].forEach((id) => {
+    $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
   });
   $("btn-logout").addEventListener("click", async () => { await sb.auth.signOut(); checkAuth(); });
 
@@ -417,7 +466,18 @@
       });
     });
 
-    if (state.cases.length && !state.curCase) selectAuthorCase(state.cases[0].id);
+    if (state.cases.length) {
+      const stillExists = state.curCase && state.cases.some((x) => x.id === state.curCase.id);
+      if (!stillExists) selectAuthorCase(state.cases[0].id);
+      else $("q-case-select").value = state.curCase.id;
+    } else {
+      state.curCase = null;
+      $("a-img").removeAttribute("src");
+      $("a-overlay").innerHTML = "";
+      $("a-win-btns").innerHTML = "";
+      $("a-slice-badge").textContent = "Lát 0 / 0";
+      $("q-tbody").innerHTML = '<tr><td colspan="5" class="muted">Chưa có ca bệnh nào.</td></tr>';
+    }
   }
 
   $("btn-save-case").addEventListener("click", async () => {
@@ -451,6 +511,8 @@
     state.curSlice = Math.max(1, Math.round(c.total_slices / 2));
     state.zoom = 1; state.panX = 0; state.panY = 0;
     state.previewKey = null;
+    state.boxClickStep = 0;
+    $("q-case-select").value = c.id;
     $("a-slider").max = c.total_slices;
     $("q-preload-status").textContent = "";
     renderAuthorWinBtns(wins);
@@ -465,7 +527,11 @@
       `<button class="btn ${w === state.curWin ? "active" : ""}" data-awin="${esc(w)}">${esc(w)}</button>`
     ).join("");
     $("a-win-btns").querySelectorAll("[data-awin]").forEach((b) => {
-      b.addEventListener("click", () => { state.curWin = b.dataset.awin; renderAuthorWinBtns(wins); setAuthorSlice(state.curSlice); });
+      b.addEventListener("click", () => {
+        state.curWin = b.dataset.awin;
+        renderAuthorWinBtns(wins);
+        setAuthorSlice(state.curSlice);
+      });
     });
   }
 
@@ -482,26 +548,52 @@
   $("btn-q-preload").addEventListener("click", async () => {
     if (!state.curCase) return;
     const c = state.curCase;
+    const loadingCaseId = c.id;
     const wins = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
     const tasks = [];
     for (const w of wins) for (let z = 1; z <= c.total_slices; z++) tasks.push({ w, z, url: imgUrl(c, w, z) });
-    let done = 0, idx = 0;
-    const worker = async () => {
-      while (idx < tasks.length) {
-        const t = tasks[idx++];
-        await new Promise((r) => {
-          const im = new Image();
-          im.onload = () => { state.imgCache.set(`${t.w}:${t.z}`, im.src); done++; $("q-preload-status").textContent = `Đã tải ${done}/${tasks.length}`; r(); };
-          im.onerror = () => { done++; $("q-preload-status").textContent = `Đã tải ${done}/${tasks.length}`; r(); };
-          im.src = t.url;
-        });
-      }
+
+    let done = 0, failed = 0, idx = 0;
+    const btn = $("btn-q-preload");
+    btn.disabled = true;
+
+    const updateStatus = () => {
+      if (!state.curCase || state.curCase.id !== loadingCaseId) return;
+      const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 100;
+      $("q-preload-status").textContent = failed > 0
+        ? `Đã tải ${done}/${tasks.length} (${pct}%) — lỗi ${failed} ảnh`
+        : `Đã tải ${done}/${tasks.length} (${pct}%)`;
     };
-    await Promise.all(Array.from({ length: 10 }, worker));
+    updateStatus();
+
+    try {
+      const worker = async () => {
+        while (idx < tasks.length) {
+          if (!state.curCase || state.curCase.id !== loadingCaseId) return;
+          const t = tasks[idx++];
+          await new Promise((r) => {
+            const im = new Image();
+            im.decoding = "async";
+            im.onload = () => {
+              if (state.curCase && state.curCase.id === loadingCaseId) {
+                state.imgCache.set(`${t.w}:${t.z}`, im.src);
+              }
+              done++; updateStatus(); r();
+            };
+            im.onerror = () => { failed++; done++; updateStatus(); r(); };
+            im.src = t.url;
+          });
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(10, tasks.length) }, worker));
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   function applyAuthorTransform() {
     $("a-stage").style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+    $("a-zoom-text").textContent = `${Math.round(state.zoom * 100)}%`;
   }
   $("a-slider").addEventListener("input", (e) => setAuthorSlice(Number(e.target.value)));
   $("a-prev").addEventListener("click", () => setAuthorSlice(state.curSlice - 1));
@@ -510,24 +602,49 @@
   $("a-zoom-out").addEventListener("click", () => { state.zoom = Math.max(0.5, state.zoom / 1.25); applyAuthorTransform(); });
   $("a-zoom-reset").addEventListener("click", () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyAuthorTransform(); });
 
-  $("a-mode-mark").addEventListener("click", () => { state.mode = "mark"; $("a-mode-mark").classList.add("active"); $("a-mode-pan").classList.remove("active"); $("a-viewport").style.touchAction = "pan-y"; });
-  $("a-mode-pan").addEventListener("click", () => { state.mode = "pan"; $("a-mode-pan").classList.add("active"); $("a-mode-mark").classList.remove("active"); $("a-viewport").style.touchAction = "none"; });
+  const aViewport = $("a-viewport");
+  const aStage = $("a-stage");
+
+  function setAuthorMode(m) {
+    state.mode = m;
+    $("a-mode-mark").classList.toggle("active", m === "mark");
+    $("a-mode-pan").classList.toggle("active", m === "pan");
+    aStage.classList.toggle("pan-mode", m === "pan");
+    aViewport.style.touchAction = m === "pan" ? "none" : "pan-y";
+  }
+  $("a-mode-mark").addEventListener("click", () => setAuthorMode("mark"));
+  $("a-mode-pan").addEventListener("click", () => setAuthorMode("pan"));
+  setAuthorMode("mark");
 
   let aDrag = null;
-  $("a-viewport").addEventListener("wheel", (e) => { e.preventDefault(); setAuthorSlice(state.curSlice + (e.deltaY > 0 ? 1 : -1)); }, { passive: false });
-  $("a-viewport").addEventListener("pointerdown", (e) => { aDrag = { x: e.clientX, y: e.clientY, px: state.panX, py: state.panY }; });
-  $("a-viewport").addEventListener("pointermove", (e) => {
+  aViewport.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    if (e.ctrlKey) {
+      state.zoom = Math.max(0.5, Math.min(5, state.zoom * (e.deltaY < 0 ? 1.15 : 0.87)));
+      applyAuthorTransform();
+    } else {
+      setAuthorSlice(state.curSlice + (e.deltaY > 0 ? 1 : -1));
+    }
+  }, { passive: false });
+
+  aViewport.addEventListener("pointerdown", (e) => {
+    aDrag = { x: e.clientX, y: e.clientY, px: state.panX, py: state.panY };
+    if (state.mode === "pan") aViewport.setPointerCapture(e.pointerId);
+  });
+
+  aViewport.addEventListener("pointermove", (e) => {
     if (!aDrag || state.mode !== "pan") return;
     state.panX = aDrag.px + (e.clientX - aDrag.x);
     state.panY = aDrag.py + (e.clientY - aDrag.y);
     applyAuthorTransform();
   });
-  $("a-viewport").addEventListener("pointerup", (e) => {
+
+  aViewport.addEventListener("pointerup", (e) => {
     if (!aDrag) return;
     const dist = Math.hypot(e.clientX - aDrag.x, e.clientY - aDrag.y);
     aDrag = null;
-    if (state.mode !== "mark" || dist >= 8) return;
-    const rect = $("a-stage").getBoundingClientRect();
+    if (state.mode !== "mark" || dist >= 8 || !state.curCase) return;
+    const rect = aStage.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const x = round2(((e.clientX - rect.left) / rect.width) * 100);
     const y = round2(((e.clientY - rect.top) / rect.height) * 100);
@@ -536,8 +653,9 @@
     state.previewKey = null;
     $("a-coord-hint").textContent = `Vừa chọn: x=${x}%, y=${y}%, lát=${state.curSlice}`;
     const t = $("q-type").value;
-    if (t === "circle_range") { $("cir-x").value = x; $("cir-y").value = y; }
-    else if (t === "box_range") {
+    if (t === "circle_range") {
+      $("cir-x").value = x; $("cir-y").value = y;
+    } else if (t === "box_range") {
       if (state.boxClickStep === 0) {
         $("box-xmin").value = x; $("box-ymin").value = y;
         $("box-xmax").value = x; $("box-ymax").value = y;
@@ -548,8 +666,9 @@
         $("box-ymin").value = Math.min(y1, y); $("box-ymax").value = Math.max(y1, y);
         state.boxClickStep = 0;
       }
-    } else if (t === "keyframe_interp") { $("kf-x").value = x; $("kf-y").value = y; }
-    else if (t === "mcq" && $("mcq-use-pin").checked) {
+    } else if (t === "keyframe_interp") {
+      $("kf-x").value = x; $("kf-y").value = y;
+    } else if (t === "mcq" && $("mcq-use-pin").checked) {
       state.mcqPin = { x, y, z: state.curSlice };
       $("mcq-pin-info").textContent = `Đã đặt ghim mũi tên tại x=${x}%, y=${y}%, lát ${state.curSlice}`;
     }
@@ -587,7 +706,12 @@
       return `<circle cx="${ip.x}" cy="${ip.y}" r="${ip.r}" fill="rgba(245,158,11,0.22)" stroke="${ip.exact ? "#10b981" : "#f59e0b"}" stroke-width="0.8"/>`;
     }
     if (type === "mcq" && pin && Number(pin.z) === z) {
-      return `<circle cx="${pin.x}" cy="${pin.y}" r="2.6" fill="none" stroke="#f59e0b" stroke-width="0.9"/><circle cx="${pin.x}" cy="${pin.y}" r="0.8" fill="#f59e0b"/>`;
+      const px = Number(pin.x), py = Number(pin.y);
+      return `
+        <circle cx="${px}" cy="${py}" r="2.6" fill="none" stroke="#f59e0b" stroke-width="0.9"/>
+        <circle cx="${px}" cy="${py}" r="0.8" fill="#f59e0b"/>
+        <line x1="${px + 2.4}" y1="${py - 2.4}" x2="${Math.min(98, px + 9)}" y2="${Math.max(2, py - 9)}" stroke="#f59e0b" stroke-width="1"/>
+      `;
     }
     return "";
   }
@@ -625,6 +749,7 @@
   $("q-type").addEventListener("change", () => {
     const t = $("q-type").value;
     state.previewKey = null;
+    state.boxClickStep = 0;
     $("area-circle").classList.toggle("hidden", t !== "circle_range");
     $("area-box").classList.toggle("hidden", t !== "box_range");
     $("area-kf").classList.toggle("hidden", t !== "keyframe_interp");
@@ -634,6 +759,15 @@
   });
   ["cir-x", "cir-y", "cir-r", "cir-zmin", "cir-zmax", "box-xmin", "box-xmax", "box-ymin", "box-ymax", "box-zmin", "box-zmax", "kf-x", "kf-y", "kf-r"].forEach((id) => {
     $(id).addEventListener("input", () => { state.previewKey = null; renderAuthorOverlay(); });
+  });
+  $("mcq-use-pin").addEventListener("change", (e) => {
+    if (!e.target.checked) {
+      state.mcqPin = null;
+      $("mcq-pin-info").textContent = "";
+    } else {
+      $("mcq-pin-info").textContent = "Chạm lên phim CT để đặt ghim mũi tên tại lát đang mở.";
+    }
+    renderAuthorOverlay();
   });
   $("btn-cir-zmin").addEventListener("click", () => { $("cir-zmin").value = state.curSlice; renderAuthorOverlay(); });
   $("btn-cir-zmax").addEventListener("click", () => { $("cir-zmax").value = state.curSlice; renderAuthorOverlay(); });
@@ -753,6 +887,7 @@
     $("q-prompt").value = ""; $("q-exp").value = "";
     $("q-order").value = Number($("q-order").value || 1) + 1;
     state.keyframes = []; renderKeyframes();
+    state.boxClickStep = 0;
     state.mcqPin = null; $("mcq-pin-info").textContent = "";
     msg("q-msg", "Đã lưu câu hỏi và khóa đáp án an toàn trên server!", true);
     loadQuestionsForCase(state.curCase.id);
