@@ -49,14 +49,27 @@
       width: 100%; height: 64vh; min-height: 300px; max-height: 700px;
       background: #000; border-radius: 8px; overflow: hidden;
       display: flex; align-items: center; justify-content: center;
-      position: relative; user-select: none; -webkit-user-select: none;
+      position: relative; user-select: none; -webkit-user-select: none; touch-action: pan-y;
     }
     #viewer-stage { position: relative; display: inline-block; line-height: 0; transform-origin: center center; cursor: crosshair; }
     #viewer-stage.pan-mode { cursor: grab; }
-    #ct-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 64vh; pointer-events: none; }
-    #ct-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #ct-img {
+      display: block; width: auto; height: auto; max-width: 100%; max-height: 64vh;
+      pointer-events: none;
+      transform: scaleY(-1); /* Lật dọc ảnh đúng chiều giải phẫu — xóa dòng này nếu đã xuất lại ảnh gốc bằng Python */
+    }
+    #ct-overlay {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 2;
+    }
     .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent2); }
+    .slider-row input[type="range"] { flex: 1; height: 32px; accent-color: var(--accent2); touch-action: pan-x; }
+    .slice-nav {
+      min-width: 44px; min-height: 44px; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    }
+    .slice-nav svg { pointer-events: none; }
     .q-panel { max-height: calc(100vh - 96px); overflow-y: auto; padding-right: 4px; }
     @media (max-width: 900px) { .q-panel { max-height: none; } }
     .q-card { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
@@ -81,7 +94,7 @@
     <h1>CT Scan Bụng — Thực hành &amp; Lượng giá</h1>
     <div style="display:flex; gap:8px; align-items:center;">
       <span id="hdr-student" class="muted"></span>
-      <button id="btn-back-home" class="btn btn-sm hidden">Đổi ca bệnh</button>
+      <button type="button" id="btn-back-home" class="btn btn-sm hidden">Đổi ca bệnh</button>
       <a href="./admin.html" class="btn btn-sm" style="text-decoration:none;">Giảng viên</a>
     </div>
   </header>
@@ -128,8 +141,8 @@
           <div class="toolbar-group" id="win-btns"></div>
           <div class="toolbar-group">
             <span class="slice-badge" id="slice-badge">Lát 1 / 1</span>
-            <button class="btn btn-sm active" id="mode-mark">Chấm điểm</button>
-            <button class="btn btn-sm" id="mode-pan">Kéo phim</button>
+            <button type="button" class="btn btn-sm active" id="mode-mark">Chấm điểm</button>
+            <button type="button" class="btn btn-sm" id="mode-pan">Kéo phim</button>
           </div>
         </div>
 
@@ -141,19 +154,23 @@
         </div>
 
         <div class="slider-row">
-          <button class="btn btn-sm" id="slice-prev">−</button>
+          <button type="button" class="btn btn-sm slice-nav" id="slice-prev" aria-label="Lát trước">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
           <input type="range" id="slice-slider" min="1" max="1" value="1" />
-          <button class="btn btn-sm" id="slice-next">+</button>
+          <button type="button" class="btn btn-sm slice-nav" id="slice-next" aria-label="Lát sau">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
         </div>
 
         <div class="toolbar" style="margin-top:8px; margin-bottom:0;">
           <div class="toolbar-group">
-            <button class="btn btn-sm" id="zoom-out">Thu nhỏ</button>
+            <button type="button" class="btn btn-sm" id="zoom-out">Thu nhỏ</button>
             <span class="muted" id="zoom-text">100%</span>
-            <button class="btn btn-sm" id="zoom-in">Phóng to</button>
-            <button class="btn btn-sm" id="zoom-reset">Vừa khung</button>
+            <button type="button" class="btn btn-sm" id="zoom-in">Phóng to</button>
+            <button type="button" class="btn btn-sm" id="zoom-reset">Vừa khung</button>
           </div>
-          <span class="muted">Lăn chuột hoặc kéo thanh trượt để đổi lát</span>
+          <span class="muted">Lăn chuột, kéo thanh trượt hoặc nhấn giữ mũi tên để đổi lát</span>
         </div>
       </div>
 
@@ -165,7 +182,7 @@
         <div id="questions-list"></div>
         <div class="card">
           <div id="submit-err" class="alert-err hidden" style="margin-bottom:8px;"></div>
-          <button id="btn-submit" class="btn btn-primary" style="width:100%; padding:12px; font-size:15px;">Nộp bài &amp; Chấm điểm tự động</button>
+          <button type="button" id="btn-submit" class="btn btn-primary" style="width:100%; padding:12px; font-size:15px;">Nộp bài &amp; Chấm điểm tự động</button>
         </div>
       </div>
     </div>
@@ -182,7 +199,7 @@
         <tbody id="res-tbody"></tbody>
       </table>
       <div style="text-align:center; margin-top:16px;">
-        <button id="btn-res-home" class="btn btn-primary">Quay lại danh sách ca bệnh</button>
+        <button type="button" id="btn-res-home" class="btn btn-primary">Quay lại danh sách ca bệnh</button>
       </div>
     </div>
   </div>
@@ -190,12 +207,15 @@
 <script>
 (() => {
   const cfg = window.CT_CONFIG || {};
-  if (!cfg.SUPABASE_URL || !cfg.SUPABASE_KEY || cfg.SUPABASE_URL.includes("DAN_PROJECT")) {
+  const sbUrl = String(cfg.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const sbKey = String(cfg.SUPABASE_KEY || "").trim();
+
+  if (!sbUrl || !sbKey || sbUrl.includes("DAN_PROJECT")) {
     document.getElementById("cases-list").innerHTML =
-      '<div class="alert-err">Bạn chưa điền SUPABASE_URL và SUPABASE_KEY trong file <b>config.js</b>.</div>';
+      '<div class="alert-err">Bạn chưa điền SUPABASE_URL và SUPABASE_KEY hợp lệ trong file <b>config.js</b>.</div>';
     return;
   }
-  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
+  const sb = window.supabase.createClient(sbUrl, sbKey);
 
   const WIN_LABELS = { soft_tissue: "Mô mềm", lung: "Phổi (Tìm khí)", bone: "Xương" };
   const SPATIAL_TYPES = new Set(["circle_range", "box_range", "keyframe_interp"]);
@@ -212,6 +232,7 @@
     currentWin: "soft_tissue",
     currentSlice: 1,
     imgCache: new Map(),
+    loadToken: 0,
     zoom: 1,
     panX: 0,
     panY: 0,
@@ -227,11 +248,112 @@
   $("inp-mssv").value = state.studentId;
   $("inp-name").value = state.studentName;
 
+  function clearImgCache() {
+    for (const entry of state.imgCache.values()) {
+      if (entry && entry.isBlob && entry.src) URL.revokeObjectURL(entry.src);
+    }
+    state.imgCache.clear();
+  }
+
+  async function loadOneImage(url) {
+    try {
+      const res = await fetch(url, { mode: "cors" });
+      if (res.status === 404 || res.status === 400) return null;
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const blob = await res.blob();
+      return { src: URL.createObjectURL(blob), isBlob: true };
+    } catch (err) {
+      if (err && err.name === "TypeError") {
+        return await new Promise((resolve) => {
+          const im = new Image();
+          im.decoding = "async";
+          im.onload = () => resolve({ src: url, isBlob: false, img: im });
+          im.onerror = () => resolve(null);
+          im.src = url;
+        });
+      }
+      return null;
+    }
+  }
+
+  function bindHold(btnId, delta, getSlice, setSlice) {
+    const btn = $(btnId);
+    if (!btn) return;
+    let timer = null;
+    let ticks = 0;
+    let activePointerId = null;
+
+    const stop = (e) => {
+      if (e && activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+      clearTimeout(timer);
+      timer = null;
+      ticks = 0;
+      if (activePointerId !== null) {
+        try {
+          if (btn.hasPointerCapture && btn.hasPointerCapture(activePointerId)) {
+            btn.releasePointerCapture(activePointerId);
+          }
+        } catch {}
+        activePointerId = null;
+      }
+    };
+
+    const step = () => {
+      const before = getSlice();
+      setSlice(before + delta);
+      if (getSlice() === before) { stop(); return; }
+      ticks++;
+      const delay = ticks < 8 ? 110 : ticks < 20 ? 60 : 35;
+      timer = setTimeout(step, delay);
+    };
+
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      stop();
+      activePointerId = e.pointerId;
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+      const before = getSlice();
+      setSlice(before + delta);
+      if (getSlice() !== before) {
+        timer = setTimeout(step, 260);
+      }
+    });
+
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) =>
+      btn.addEventListener(ev, stop)
+    );
+    btn.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "mouse" && activePointerId !== null) {
+        try {
+          if (!btn.hasPointerCapture || !btn.hasPointerCapture(activePointerId)) stop(e);
+        } catch { stop(e); }
+      }
+    });
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        setSlice(getSlice() + delta);
+      }
+    });
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    window.addEventListener("blur", () => { if (activePointerId !== null) stop(); });
+  }
+
   function showScreen(name) {
     ["screen-home", "screen-loading", "screen-exam", "screen-result"].forEach((id) =>
       $(id).classList.toggle("hidden", id !== name)
     );
     $("btn-back-home").classList.toggle("hidden", name === "screen-home");
+  }
+
+  function goHome() {
+    state.loadToken++;
+    clearImgCache();
+    state.activeCase = null;
+    $("ct-img").removeAttribute("src");
+    showScreen("screen-home");
+    loadCases();
   }
 
   async function loadCases() {
@@ -251,7 +373,7 @@
           <div style="font-weight:700; font-size:15px;">${esc(c.title)}</div>
           <div class="muted">${c.total_slices} lát cắt ngang</div>
         </div>
-        <button class="btn btn-primary" data-start-case="${esc(c.id)}">Bắt đầu</button>
+        <button type="button" class="btn btn-primary" data-start-case="${esc(c.id)}">Bắt đầu</button>
       </div>
     `).join("");
     $("cases-list").querySelectorAll("[data-start-case]").forEach((btn) => {
@@ -275,15 +397,17 @@
     });
   }
 
-  async function preloadImages(c, windows) {
-    state.imgCache.clear();
+  async function preloadImages(c, windows, myToken) {
+    clearImgCache();
+    const orderedWins = [state.currentWin, ...windows.filter((w) => w !== state.currentWin)];
     const tasks = [];
-    for (const w of windows) {
+    for (const w of orderedWins) {
       for (let z = 1; z <= c.total_slices; z++) tasks.push({ w, z, url: imgUrl(c, w, z) });
     }
     const total = tasks.length;
     let done = 0, failed = 0, idx = 0;
     const update = () => {
+      if (state.loadToken !== myToken) return;
       const pct = total ? Math.round((done / total) * 100) : 100;
       $("load-fill").style.width = pct + "%";
       $("load-text").textContent = `${pct}% (${done}/${total} ảnh)`;
@@ -291,14 +415,20 @@
     update();
     const worker = async () => {
       while (idx < tasks.length) {
+        if (state.loadToken !== myToken) return;
         const t = tasks[idx++];
-        await new Promise((resolve) => {
-          const im = new Image();
-          im.decoding = "async";
-          im.onload = () => { state.imgCache.set(`${t.w}:${t.z}`, im.src); done++; update(); resolve(); };
-          im.onerror = () => { failed++; done++; update(); resolve(); };
-          im.src = t.url;
-        });
+        const entry = await loadOneImage(t.url);
+        if (entry) {
+          if (state.loadToken === myToken) {
+            state.imgCache.set(`${t.w}:${t.z}`, entry);
+          } else if (entry.isBlob) {
+            URL.revokeObjectURL(entry.src);
+          }
+        } else {
+          failed++;
+        }
+        done++;
+        update();
       }
     };
     await Promise.all(Array.from({ length: Math.min(12, total) }, worker));
@@ -306,6 +436,7 @@
   }
 
   async function startCase(c) {
+    const myToken = ++state.loadToken;
     state.activeCase = c;
     state.windows = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
     state.currentWin = state.windows[0];
@@ -318,6 +449,7 @@
     showScreen("screen-loading");
 
     const qRes = await sb.from("questions").select("*").eq("case_id", c.id).order("order_index", { ascending: true });
+    if (state.loadToken !== myToken) return;
     if (qRes.error) {
       $("load-warn").textContent = "Lỗi tải câu hỏi: " + qRes.error.message;
       $("load-warn").classList.remove("hidden");
@@ -326,11 +458,13 @@
     state.questions = qRes.data || [];
     state.activeQId = state.questions.length ? state.questions[0].id : null;
 
-    const failed = await preloadImages(c, state.windows);
+    const failed = await preloadImages(c, state.windows, myToken);
+    if (state.loadToken !== myToken) return;
     if (failed > 0) {
       $("load-warn").textContent = `Lưu ý: Có ${failed} ảnh không tải được. Kiểm tra lại base_image_url và tên file 001.webp.`;
       $("load-warn").classList.remove("hidden");
       await new Promise((r) => setTimeout(r, 1500));
+      if (state.loadToken !== myToken) return;
     }
 
     $("exam-case-title").textContent = c.title;
@@ -345,7 +479,7 @@
 
   function renderWindowButtons() {
     $("win-btns").innerHTML = state.windows.map((w) =>
-      `<button class="btn btn-sm ${w === state.currentWin ? "active" : ""}" data-win="${esc(w)}">${esc(WIN_LABELS[w] || w)}</button>`
+      `<button type="button" class="btn btn-sm ${w === state.currentWin ? "active" : ""}" data-win="${esc(w)}">${esc(WIN_LABELS[w] || w)}</button>`
     ).join("");
     $("win-btns").querySelectorAll("[data-win]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -360,8 +494,8 @@
     if (!state.activeCase) return;
     const total = state.activeCase.total_slices;
     state.currentSlice = Math.max(1, Math.min(total, Math.round(z)));
-    const src = state.imgCache.get(`${state.currentWin}:${state.currentSlice}`) || imgUrl(state.activeCase, state.currentWin, state.currentSlice);
-    $("ct-img").src = src;
+    const cached = state.imgCache.get(`${state.currentWin}:${state.currentSlice}`);
+    $("ct-img").src = cached ? cached.src : imgUrl(state.activeCase, state.currentWin, state.currentSlice);
     $("slice-slider").value = state.currentSlice;
     $("slice-badge").textContent = `Lát ${state.currentSlice} / ${total}`;
     renderOverlay();
@@ -377,7 +511,6 @@
     const svg = $("ct-overlay");
     if (!q) { svg.innerHTML = ""; return; }
     let markup = "";
-    // Reverse pinning marker for MCQ
     const pin = q.options && q.options.pin;
     if (q.question_type === "mcq" && pin && Number(pin.z) === state.currentSlice) {
       const px = Number(pin.x), py = Number(pin.y);
@@ -387,7 +520,6 @@
         <line x1="${px + 2.5}" y1="${py - 2.5}" x2="${Math.min(98, px + 9)}" y2="${Math.max(2, py - 9)}" stroke="#f59e0b" stroke-width="1"/>
       `;
     }
-    // Student's saved mark for spatial question
     const ans = state.answers[q.id];
     if (SPATIAL_TYPES.has(q.question_type) && ans && Number(ans.z) === state.currentSlice) {
       const ax = Number(ans.x), ay = Number(ans.y);
@@ -434,18 +566,18 @@
           </div>
           ${hasPin ? `
             <div style="display:flex; gap:6px; margin-top:8px;">
-              <button class="btn btn-sm btn-info" data-goto-slice="${ans.z}" data-q="${esc(q.id)}">Tới lát ${ans.z}</button>
-              <button class="btn btn-sm" data-clear-q="${esc(q.id)}">Xóa ghim</button>
+              <button type="button" class="btn btn-sm btn-info" data-goto-slice="${ans.z}" data-q="${esc(q.id)}">Tới lát ${ans.z}</button>
+              <button type="button" class="btn btn-sm" data-clear-q="${esc(q.id)}">Xóa ghim</button>
             </div>` : ""}
         `;
       } else if (q.question_type === "mcq") {
         const choices = (q.options && Array.isArray(q.options.choices)) ? q.options.choices : [];
         const pin = q.options && q.options.pin;
         if (pin && pin.z) {
-          body += `<button class="btn btn-sm btn-info" style="margin:6px 0;" data-goto-slice="${Number(pin.z)}" data-q="${esc(q.id)}">Xem mũi tên ở lát ${Number(pin.z)}</button>`;
+          body += `<button type="button" class="btn btn-sm btn-info" style="margin:6px 0;" data-goto-slice="${Number(pin.z)}" data-q="${esc(q.id)}">Xem mũi tên ở lát ${Number(pin.z)}</button>`;
         }
         body += choices.map((ch) => `
-          <button class="choice-btn ${ans.selected === ch.key ? "selected" : ""}" data-mcq-q="${esc(q.id)}" data-mcq-val="${esc(ch.key)}">
+          <button type="button" class="choice-btn ${ans.selected === ch.key ? "selected" : ""}" data-mcq-q="${esc(q.id)}" data-mcq-val="${esc(ch.key)}">
             <b>${esc(ch.key)}.</b> ${esc(ch.text)}
           </button>
         `).join("");
@@ -457,7 +589,7 @@
             <span style="font-size:14px;">${esc(it.label)}</span>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               ${(it.choices || []).map((ch) => `
-                <button class="btn btn-sm ${sel[it.key] === ch.value ? "active" : ""}"
+                <button type="button" class="btn btn-sm ${sel[it.key] === ch.value ? "active" : ""}"
                   data-cl-q="${esc(q.id)}" data-cl-k="${esc(it.key)}" data-cl-v="${esc(ch.value)}">${esc(ch.label)}</button>
               `).join("")}
             </div>
@@ -575,14 +707,14 @@
   });
 
   $("slice-slider").addEventListener("input", (e) => setSlice(Number(e.target.value)));
-  $("slice-prev").addEventListener("click", () => setSlice(state.currentSlice - 1));
-  $("slice-next").addEventListener("click", () => setSlice(state.currentSlice + 1));
+  bindHold("slice-prev", -1, () => state.currentSlice, setSlice);
+  bindHold("slice-next", 1, () => state.currentSlice, setSlice);
   $("zoom-in").addEventListener("click", () => { state.zoom = Math.min(5, state.zoom * 1.25); applyTransform(); });
   $("zoom-out").addEventListener("click", () => { state.zoom = Math.max(0.5, state.zoom / 1.25); applyTransform(); });
   $("zoom-reset").addEventListener("click", () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyTransform(); });
 
-  $("btn-back-home").addEventListener("click", () => { showScreen("screen-home"); loadCases(); });
-  $("btn-res-home").addEventListener("click", () => { showScreen("screen-home"); loadCases(); });
+  $("btn-back-home").addEventListener("click", goHome);
+  $("btn-res-home").addEventListener("click", goHome);
 
   $("btn-submit").addEventListener("click", async () => {
     const unanswered = state.questions.filter((q) => !isAnswered(q)).length;
