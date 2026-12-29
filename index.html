@@ -3,225 +3,437 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Thực hành &amp; Lượng giá CT Scan Bụng</title>
+  <title>Thực hành &amp; Kiểm tra — CT Scan Bụng</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js"></script>
   <style>
     :root {
       --bg: #0f172a; --panel: #1e293b; --card: #0b1220; --line: #334155;
       --text: #f1f5f9; --muted: #94a3b8; --accent: #10b981; --accent2: #38bdf8;
-      --danger: #ef4444; --warn: #f59e0b;
+      --danger: #ef4444; --warn: #f59e0b; --purple: #a78bfa;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
     .hidden { display: none !important; }
-    .container { max-width: 960px; margin: 0 auto; padding: 16px; }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); gap: 12px; flex-wrap: wrap; }
-    header h1 { margin: 0; font-size: 18px; }
-    .btn { border: 1px solid var(--line); background: #263449; color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; }
-    .btn:hover { filter: brightness(1.1); }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line);
+      gap: 8px; flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 16.5px; }
+    .container { max-width: 1360px; margin: 0 auto; padding: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .btn {
+      border: 1px solid var(--line); background: #263449; color: var(--text);
+      padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+      transition: filter .12s, border-color .12s;
+    }
+    .btn:hover { filter: brightness(1.08); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; border-radius: 7px; }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #052e16; }
     .btn-info { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
+    .btn-warn { background: var(--warn); border-color: var(--warn); color: #1f1300; }
     .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-    .btn-clear { background: transparent; border-color: #475569; color: #fca5a5; }
-    .btn-clear:hover { background: #450a0a; border-color: var(--danger); }
-    .btn-sm { padding: 5px 10px; font-size: 13px; }
     .btn.active { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
-    input[type="text"], input[type="number"] {
-      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
-      background: var(--card); color: var(--text); font-size: 15px;
+    input, textarea {
+      width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--card); color: var(--text); font-size: 14.5px; font-family: inherit;
     }
-    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-    .case-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); margin-top: 10px; flex-wrap: wrap; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .progress-bar { width: 100%; height: 14px; background: var(--card); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
-    .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.15s; }
-    /* Exam layout */
-    .exam-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr); gap: 14px; padding: 12px; max-width: 1500px; margin: 0 auto; }
-    @media (max-width: 900px) { .exam-layout { grid-template-columns: 1fr; } }
-    .viewer-box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; position: sticky; top: 10px; align-self: start; }
-    @media (max-width: 900px) { .viewer-box { position: static; } }
-    .toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-    .toolbar-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-    .slice-badge { background: var(--card); border: 1px solid var(--line); padding: 5px 10px; border-radius: 8px; font-weight: 700; font-size: 13px; color: var(--accent2); }
-    #viewer-viewport {
-      width: 100%; height: 64vh; min-height: 300px; max-height: 700px;
-      background: #000; border-radius: 8px; overflow: hidden;
-      display: flex; align-items: center; justify-content: center;
-      position: relative; user-select: none; -webkit-user-select: none; touch-action: pan-y;
+    label { display: block; font-size: 12px; color: var(--muted); margin: 6px 0 4px; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; margin: 2px 4px 2px 0; border: 1px solid transparent;
     }
-    #viewer-stage { position: relative; display: inline-block; line-height: 0; transform-origin: center center; cursor: crosshair; }
-    #viewer-stage.pan-mode { cursor: grab; }
+    .badge-exam { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+    .badge-practice { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+    .badge-review { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
+    .badge-warn { background: rgba(245, 158, 11, 0.18); color: #fde68a; border-color: rgba(245, 158, 11, 0.45); }
+    .badge-purple { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.45); }
+    .badge-gray { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border-color: var(--line); }
+
+    .msg-err { background: #450a0a; border: 1px solid var(--danger); color: #fecaca; padding: 9px 11px; border-radius: 8px; margin-top: 8px; font-size: 13px; }
+    .msg-info { background: #082f49; border: 1px solid var(--accent2); color: #bae6fd; padding: 9px 11px; border-radius: 8px; margin-top: 8px; font-size: 13px; }
+    .msg-warn { background: #451a03; border: 1px solid var(--warn); color: #fde68a; padding: 9px 11px; border-radius: 8px; margin-top: 8px; font-size: 13px; }
+    .msg-ok { background: #064e3b; border: 1px solid var(--accent); color: #a7f3d0; padding: 9px 11px; border-radius: 8px; margin-top: 8px; font-size: 13px; }
+
+    /* Home cases grid */
+    .cases-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+    .case-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+
+    /* Viewer layout */
+    .viewer-layout {
+      display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(330px, 1fr);
+      gap: 12px; align-items: start;
+    }
+    @media (max-width: 960px) {
+      .viewer-layout { grid-template-columns: 1fr; }
+    }
+    .sticky-viewer { position: sticky; top: 8px; }
+    @media (max-width: 960px) { .sticky-viewer { position: static; } }
+
+    .ct-viewport {
+      width: 100%; height: 62vh; min-height: 290px; max-height: 680px; background: #000;
+      border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+      position: relative; user-select: none; -webkit-user-select: none; touch-action: none;
+    }
+    .ct-stage {
+      position: relative; display: inline-block; line-height: 0;
+      transform-origin: center center; cursor: crosshair;
+    }
+    .ct-stage.pan-mode { cursor: grab; }
+    .ct-stage.pan-mode:active { cursor: grabbing; }
+    .ct-stage.readonly { cursor: default; }
     #ct-img {
-      display: block; width: auto; height: auto; max-width: 100%; max-height: 64vh;
+      display: block; width: auto; height: auto; max-width: 100%; max-height: 62vh;
       pointer-events: none;
       transform: scaleY(-1); /* Lật dọc ảnh đúng chiều giải phẫu — xóa dòng này nếu đã xuất lại ảnh gốc bằng Python */
     }
     #ct-overlay {
       position: absolute; inset: 0; width: 100%; height: 100%;
-      pointer-events: none; z-index: 2;
+      pointer-events: none; z-index: 2; overflow: visible;
     }
+
+    /* Slider with range / dot indicators */
     .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-    .slider-row input[type="range"] { flex: 1; height: 32px; accent-color: var(--accent2); touch-action: pan-x; }
+    .slider-wrap { position: relative; flex: 1; height: 34px; display: flex; align-items: center; }
+    .slider-track-bg {
+      position: absolute; left: 8px; right: 8px; top: 50%; transform: translateY(-50%);
+      height: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+      pointer-events: none; overflow: visible;
+    }
+    .slider-range-buf {
+      position: absolute; top: -1px; bottom: -1px; border-radius: 999px;
+      background: rgba(245, 158, 11, 0.34); border: 1px dashed rgba(245, 158, 11, 0.85);
+    }
+    .slider-range-bar {
+      position: absolute; top: 0; bottom: 0; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.72);
+    }
+    .slider-marker {
+      position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 50%;
+      transform: translate(-50%, -50%); border: 1.5px solid #000; pointer-events: none;
+    }
+    .slider-wrap input[type="range"] {
+      position: relative; z-index: 2; width: 100%; height: 34px; margin: 0; padding: 0;
+      background: transparent; border: none; -webkit-appearance: none; appearance: none; touch-action: none;
+    }
+    .slider-wrap input[type="range"]::-webkit-slider-runnable-track { height: 8px; background: transparent; border-radius: 999px; }
+    .slider-wrap input[type="range"]::-moz-range-track { height: 8px; background: transparent; border-radius: 999px; }
+    .slider-wrap input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin-top: -6px;
+      border-radius: 50%; background: var(--accent2); border: 2px solid #082f49; cursor: pointer;
+    }
+    .slider-wrap input[type="range"]::-moz-range-thumb {
+      width: 18px; height: 18px; border-radius: 50%; background: var(--accent2); border: 2px solid #082f49; cursor: pointer;
+    }
     .slice-nav {
       min-width: 44px; min-height: 44px; padding: 0;
       display: inline-flex; align-items: center; justify-content: center;
       touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     }
     .slice-nav svg { pointer-events: none; }
-    .q-panel { max-height: calc(100vh - 96px); overflow-y: auto; padding-right: 4px; }
-    @media (max-width: 900px) { .q-panel { max-height: none; } }
-    .q-card { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
-    .q-card.active { border-color: var(--accent2); }
-    .q-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-weight: 700; }
-    .tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
-    .tag.done { background: #064e3b; border-color: var(--accent); color: #a7f3d0; }
-    .choice-btn { display: block; width: 100%; text-align: left; margin-top: 6px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; font-size: 14px; }
-    .choice-btn.selected { border-color: var(--accent); background: #064e3b; }
-    .cl-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
-    .cl-row:first-child { border-top: none; }
-    .score-big { font-size: 36px; font-weight: 800; color: var(--accent); text-align: center; margin: 12px 0; }
-    .alert-err { background: #450a0a; border: 1px solid var(--danger); color: #fecaca; padding: 10px; border-radius: 8px; margin-top: 8px; font-size: 14px; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; }
-    .ok { color: var(--accent); font-weight: 700; }
-    .bad { color: var(--danger); font-weight: 700; }
+
+    /* Preload bar */
+    .preload-bar-wrap {
+      height: 5px; background: var(--card); border-radius: 999px; overflow: hidden;
+      flex: 1; min-width: 90px; border: 1px solid var(--line);
+    }
+    .preload-bar-fill { height: 100%; width: 0%; background: var(--accent2); transition: width .15s; }
+
+    /* Review banner */
+    .review-banner {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid var(--accent2);
+      border-radius: 10px; padding: 8px 12px; margin-bottom: 10px;
+    }
+
+    /* Questions Panel */
+    .q-list { display: flex; flex-direction: column; gap: 9px; max-height: 68vh; overflow-y: auto; padding-right: 2px; }
+    @media (max-width: 960px) { .q-list { max-height: none; overflow-y: visible; } }
+    .q-card {
+      background: var(--card); border: 1.5px solid var(--line); border-radius: 10px;
+      padding: 11px; cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .q-card.active { border-color: var(--accent2); background: rgba(56, 189, 248, 0.08); }
+    .q-card.answered { border-left: 4px solid var(--accent); }
+    .q-card.rev-core { border-left: 4px solid var(--accent); }
+    .q-card.rev-buffer, .q-card.rev-partial { border-left: 4px solid var(--warn); }
+    .q-card.rev-miss, .q-card.rev-unanswered { border-left: 4px solid var(--danger); }
+
+    .q-head { display: flex; justify-content: space-between; gap: 8px; align-items: start; margin-bottom: 5px; }
+    .q-prompt { font-size: 14px; font-weight: 600; line-height: 1.42; margin: 4px 0 8px; white-space: pre-wrap; }
+
+    .pin-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
+      background: #172338; border: 1px solid var(--line); border-radius: 8px;
+      font-size: 12px; margin: 3px 4px 0 0; color: var(--text);
+    }
+    .pin-chip button {
+      border: none; background: transparent; color: var(--muted); cursor: pointer;
+      padding: 0 3px; font-size: 13px; font-weight: 700;
+    }
+    .pin-chip button:hover { color: var(--danger); }
+
+    /* MCQ Choices */
+    .choice-btn {
+      width: 100%; display: flex; align-items: flex-start; gap: 9px; text-align: left;
+      padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line);
+      background: #131e31; color: var(--text); cursor: pointer; margin-top: 6px;
+      font-size: 13.5px; line-height: 1.35; font-family: inherit;
+    }
+    .choice-btn:hover { border-color: var(--accent2); }
+    .choice-btn.selected { border-color: var(--accent2); background: rgba(56, 189, 248, 0.2); }
+    .choice-btn.rev-ok { border-color: var(--accent); background: rgba(16, 185, 129, 0.18); }
+    .choice-btn.rev-bad { border-color: var(--danger); background: rgba(239, 68, 68, 0.2); }
+    .choice-key {
+      min-width: 24px; height: 24px; border-radius: 6px; display: inline-flex;
+      align-items: center; justify-content: center; font-weight: 800; font-size: 12px;
+      background: var(--panel); border: 1px solid var(--line); color: var(--text); flex-shrink: 0;
+    }
+    .choice-btn.selected .choice-key { background: var(--accent2); color: #082f49; border-color: var(--accent2); }
+    .choice-btn.rev-ok .choice-key { background: var(--accent); color: #052e16; border-color: var(--accent); }
+    .choice-btn.rev-bad .choice-key { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+    /* Checklist items */
+    .cl-card {
+      background: #111b2d; border: 1px solid var(--line); border-radius: 8px;
+      padding: 9px; margin-top: 7px;
+    }
+    .cl-card.pin-active { border-color: var(--accent2); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.55); }
+    .cl-card.child-item { margin-left: 14px; border-left: 3px solid var(--purple); }
+    .cl-opt-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .cl-opt-btn {
+      padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line);
+      background: var(--panel); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .cl-opt-btn.selected { background: var(--accent2); border-color: var(--accent2); color: #082f49; }
+
+    .exp-box {
+      margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.4);
+      font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; color: #d1fae5;
+    }
+
+    /* Result screen */
+    .score-hero {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px;
+    }
+    .score-big { font-size: 38px; font-weight: 800; line-height: 1.05; color: var(--accent); }
+    .stat-bar { height: 10px; background: var(--card); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); margin-top: 8px; }
+    .stat-bar > div { height: 100%; border-radius: 999px; transition: width .35s; }
+    .res-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 9px 10px; border-bottom: 1px solid var(--line); font-size: 13.5px;
+    }
+    .res-row:last-child { border-bottom: none; }
   </style>
 </head>
 <body>
   <header>
-    <h1>CT Scan Bụng — Thực hành &amp; Lượng giá</h1>
+    <h1>Thực hành &amp; Kiểm tra — CT Scan Bụng</h1>
     <div style="display:flex; gap:8px; align-items:center;">
-      <span id="hdr-student" class="muted"></span>
-      <button type="button" id="btn-back-home" class="btn btn-sm hidden">Đổi ca bệnh</button>
+      <button type="button" id="v-btn-home" class="btn btn-sm hidden">← Danh sách ca</button>
       <a href="./admin.html" class="btn btn-sm" style="text-decoration:none;">Giảng viên</a>
     </div>
   </header>
 
-  <!-- SCREEN 1: HOME -->
-  <div id="screen-home" class="container">
+  <!-- ==================== 1. HOME ==================== -->
+  <div id="view-home" class="container" style="max-width:1040px;">
     <div class="card">
-      <h2 style="margin-top:0;">Thông tin sinh viên</h2>
-      <div class="grid-2">
+      <h2 style="margin:0 0 8px; font-size:18px;">Thông tin sinh viên</h2>
+      <div class="row">
         <div>
-          <label for="inp-mssv">Mã số sinh viên (MSSV) *</label>
-          <input id="inp-mssv" type="text" placeholder="Ví dụ: 2151010123" />
+          <label for="home-mssv">Mã số sinh viên (MSSV) *</label>
+          <input id="home-mssv" autocomplete="off" placeholder="VD: 2251010123" />
         </div>
         <div>
-          <label for="inp-name">Họ và tên *</label>
-          <input id="inp-name" type="text" placeholder="Ví dụ: Nguyễn Văn A" />
+          <label for="home-name">Họ và tên *</label>
+          <input id="home-name" autocomplete="name" placeholder="VD: Nguyễn Văn A" />
         </div>
       </div>
-      <div id="home-err" class="alert-err hidden"></div>
+      <div id="home-err" class="msg-err hidden"></div>
     </div>
 
     <div class="card">
-      <h2 style="margin-top:0;">Danh sách ca bệnh đang mở</h2>
-      <div id="cases-list" class="muted">Đang tải danh sách ca bệnh...</div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <h2 style="margin:0; font-size:18px;">Danh sách ca bệnh đang mở</h2>
+        <button type="button" id="btn-reload-cases" class="btn btn-sm">Tải lại</button>
+      </div>
+      <div id="cases-list" class="cases-grid">
+        <div class="muted">Đang tải danh sách ca bệnh...</div>
+      </div>
     </div>
   </div>
 
-  <!-- SCREEN 2: PRELOADING -->
-  <div id="screen-loading" class="container hidden">
-    <div class="card" style="text-align:center; padding:32px 16px;">
-      <h2 id="load-title" style="margin-top:0;">Đang tải dữ liệu phim CT...</h2>
-      <p class="muted" id="load-sub">Vui lòng chờ tải đủ các lát cắt để cuộn mượt không bị giật.</p>
-      <div class="progress-bar" style="margin:16px 0;"><div id="load-fill" class="progress-fill"></div></div>
-      <div id="load-text" style="font-weight:700;">0%</div>
-      <div id="load-warn" class="alert-err hidden"></div>
+  <!-- ==================== 2. VIEWER (EXAM / PRACTICE / REVIEW) ==================== -->
+  <div id="view-viewer" class="container hidden">
+    <div class="card" style="padding:10px 14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <b id="v-case-title" style="font-size:15.5px;"></b>
+          <span id="v-case-mode-badge"></span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <div id="v-preload-wrap" style="display:flex; align-items:center; gap:6px;">
+            <div class="preload-bar-wrap"><div id="v-preload-bar" class="preload-bar-fill"></div></div>
+            <span id="v-preload-text" class="muted" style="white-space:nowrap;"></span>
+          </div>
+          <button type="button" id="v-btn-toggle-vig" class="btn btn-sm hidden">Tóm tắt lâm sàng</button>
+        </div>
+      </div>
+      <div id="v-vig-box" class="hidden muted" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--line); white-space:pre-wrap; line-height:1.45; color:#e2e8f0;"></div>
     </div>
-  </div>
 
-  <!-- SCREEN 3: EXAM VIEWER -->
-  <div id="screen-exam" class="hidden">
-    <div class="exam-layout">
-      <div class="viewer-box">
-        <div class="toolbar">
-          <div class="toolbar-group" id="win-btns"></div>
-          <div class="toolbar-group">
-            <span class="slice-badge" id="slice-badge">Lát 1 / 1</span>
+    <div id="v-review-banner" class="review-banner hidden">
+      <div>
+        <b style="color:var(--accent2);">CHẾ ĐỘ XEM LẠI ĐÁP ÁN &amp; GIẢI THÍCH</b>
+        <span id="v-review-score" style="margin-left:8px; font-weight:700;"></span>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" id="v-btn-back-result" class="btn btn-sm">Bảng điểm</button>
+        <button type="button" id="v-btn-retry-top" class="btn btn-sm btn-primary hidden">Làm lại ca này</button>
+      </div>
+    </div>
+
+    <div class="viewer-layout">
+      <!-- LEFT: CT VIEWER -->
+      <div class="card sticky-viewer" style="padding:10px;">
+        <div style="display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <div id="v-win-btns" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <span id="v-slice-badge" style="font-weight:700; color:var(--accent2); font-size:13px;">Lát 1 / 1</span>
             <button type="button" class="btn btn-sm active" id="mode-mark">Chấm điểm</button>
             <button type="button" class="btn btn-sm" id="mode-pan">Kéo phim</button>
           </div>
         </div>
 
-        <div id="viewer-viewport">
-          <div id="viewer-stage">
-            <img id="ct-img" alt="CT axial slice" draggable="false" />
+        <div id="ct-viewport" class="ct-viewport">
+          <div id="ct-stage" class="ct-stage">
+            <img id="ct-img" alt="CT slice" draggable="false" />
             <svg id="ct-overlay" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
           </div>
         </div>
 
         <div class="slider-row">
-          <button type="button" class="btn btn-sm slice-nav" id="slice-prev" aria-label="Lát trước">
+          <button type="button" class="btn slice-nav" id="btn-prev" aria-label="Lát trước">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <input type="range" id="slice-slider" min="1" max="1" value="1" />
-          <button type="button" class="btn btn-sm slice-nav" id="slice-next" aria-label="Lát sau">
+          <div class="slider-wrap">
+            <div class="slider-track-bg">
+              <div id="slider-range-buf" class="slider-range-buf hidden"></div>
+              <div id="slider-range-bar" class="slider-range-bar hidden"></div>
+              <div id="slider-range-markers"></div>
+            </div>
+            <input type="range" id="slice-slider" min="1" max="1" value="1" />
+          </div>
+          <button type="button" class="btn slice-nav" id="btn-next" aria-label="Lát sau">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
         </div>
 
-        <div class="toolbar" style="margin-top:8px; margin-bottom:0;">
-          <div class="toolbar-group">
-            <button type="button" class="btn btn-sm" id="zoom-out">Thu nhỏ</button>
-            <span class="muted" id="zoom-text">100%</span>
-            <button type="button" class="btn btn-sm" id="zoom-in">Phóng to</button>
+        <div style="display:flex; justify-content:space-between; gap:6px; margin-top:8px; flex-wrap:wrap; align-items:center;">
+          <div style="display:flex; gap:5px; align-items:center;">
+            <button type="button" class="btn btn-sm" id="zoom-out">−</button>
+            <span id="zoom-text" class="muted" style="min-width:42px; text-align:center;">100%</span>
+            <button type="button" class="btn btn-sm" id="zoom-in">+</button>
             <button type="button" class="btn btn-sm" id="zoom-reset">Vừa khung</button>
           </div>
-          <span class="muted">Lăn chuột, kéo thanh trượt hoặc nhấn giữ mũi tên để đổi lát</span>
+          <span id="viewer-hint" class="muted">Lăn chuột, kéo thanh trượt hoặc nhấn giữ mũi tên để đổi lát</span>
+        </div>
+        <div id="review-legend" class="hidden" style="display:flex; gap:12px; flex-wrap:wrap; margin-top:6px; font-size:12px;">
+          <span style="color:#6ee7b7;">● Xanh: đáp án lõi / bấm đúng</span>
+          <span style="color:#fcd34d;">● Vàng: vùng đệm dung sai</span>
+          <span style="color:#fca5a5;">● Đỏ: bấm lệch / sai lát</span>
         </div>
       </div>
 
-      <div class="q-panel">
-        <div class="card" id="vignette-card">
-          <h3 id="exam-case-title" style="margin:0 0 6px;"></h3>
-          <div id="exam-vignette" class="muted" style="line-height:1.5;"></div>
+      <!-- RIGHT: QUESTIONS / REVIEW -->
+      <div class="card" style="padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+          <h3 id="q-panel-title" style="margin:0; font-size:15.5px;">Câu hỏi</h3>
+          <span id="q-progress" class="muted" style="font-weight:600;"></span>
         </div>
-        <div id="questions-list"></div>
-        <div class="card">
-          <div id="submit-err" class="alert-err hidden" style="margin-bottom:8px;"></div>
-          <button type="button" id="btn-clear-all" class="btn btn-clear hidden" style="width:100%; margin-bottom:8px;">Xóa toàn bộ bài làm</button>
-          <button type="button" id="btn-submit" class="btn btn-primary" style="width:100%; padding:12px; font-size:15px;">Nộp bài &amp; Chấm điểm tự động</button>
+        <div id="q-list" class="q-list"></div>
+        <div id="q-submit-bar" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--line);">
+          <div id="submit-err" class="msg-err hidden" style="margin-top:0; margin-bottom:8px;"></div>
+          <button type="button" id="btn-submit" class="btn btn-primary" style="width:100%; padding:11px; font-size:14.5px;">
+            Nộp bài &amp; Chấm điểm
+          </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- SCREEN 4: RESULT -->
-  <div id="screen-result" class="container hidden">
+  <!-- ==================== 3. RESULT ==================== -->
+  <div id="view-result" class="container hidden" style="max-width:860px;">
     <div class="card">
-      <h2 style="margin-top:0; text-align:center;">Kết quả lượng giá</h2>
-      <div class="score-big" id="res-score">0 / 0</div>
-      <p id="res-meta" class="muted" style="text-align:center;"></p>
-      <table>
-        <thead><tr><th>Câu</th><th>Kết quả</th><th>Điểm</th></tr></thead>
-        <tbody id="res-tbody"></tbody>
-      </table>
-      <div style="text-align:center; margin-top:16px;">
-        <button type="button" id="btn-res-home" class="btn btn-primary">Quay lại danh sách ca bệnh</button>
+      <div class="score-hero">
+        <div>
+          <div id="res-mode-badge" style="margin-bottom:4px;"></div>
+          <h2 style="margin:0 0 4px;">Kết quả bài làm</h2>
+          <div id="res-student-info" class="muted" style="font-size:14px;"></div>
+        </div>
+        <div style="text-align:right;">
+          <div id="res-score-big" class="score-big">0 / 0</div>
+          <div id="res-score-pct" class="muted" style="font-weight:700;"></div>
+        </div>
       </div>
+      <div class="stat-bar"><div id="res-bar" style="width:0%; background:var(--accent);"></div></div>
+      <div id="res-counts" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;"></div>
+      <div id="res-review-notice" class="hidden"></div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
+        <button type="button" id="res-btn-review" class="btn btn-info hidden">Xem lại đáp án &amp; giải thích trên phim</button>
+        <button type="button" id="res-btn-retry" class="btn btn-primary hidden">Làm lại ca luyện tập</button>
+        <button type="button" id="res-btn-home" class="btn">← Về danh sách ca bệnh</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Chi tiết điểm từng câu</h3>
+      <div id="res-details-list"></div>
     </div>
   </div>
 
 <script>
 (() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const round2 = (n) => Math.round(Number(n) * 100) / 100;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const padFile = (z, total) => String(z).padStart(Math.max(3, String(total).length), "0") + ".webp";
+  const imgUrl = (c, w, z) => `${String(c.base_image_url).replace(/\/+$/, "")}/${w}/${padFile(z, c.total_slices)}`;
+  const SINGLE_PIN_TYPES = new Set(["circle_range", "box_range", "polygon_range", "keyframe_interp"]);
+  const WIN_LABELS = { soft_tissue: "Mô mềm", lung: "Phổi", bone: "Xương" };
+  const TYPE_LABELS = {
+    circle_range: "Chạm vị trí (tròn)",
+    box_range: "Chạm vị trí (vùng)",
+    polygon_range: "Chạm vị trí (đa giác)",
+    keyframe_interp: "Theo dõi lát cắt",
+    multi_pin: "Đa điểm",
+    mcq: "Trắc nghiệm",
+    checklist: "Bảng kiểm"
+  };
+
   const cfg = window.CT_CONFIG || {};
   const sbUrl = String(cfg.SUPABASE_URL || "").trim().replace(/\/+$/, "");
   const sbKey = String(cfg.SUPABASE_KEY || "").trim();
 
   if (!sbUrl || !sbKey || sbUrl.includes("DAN_PROJECT")) {
-    document.getElementById("cases-list").innerHTML =
-      '<div class="alert-err">Bạn chưa điền SUPABASE_URL và SUPABASE_KEY hợp lệ trong file <b>config.js</b>.</div>';
+    $("home-err").textContent = "Chưa cấu hình SUPABASE_URL và SUPABASE_KEY hợp lệ trong file config.js.";
+    $("home-err").classList.remove("hidden");
+    $("cases-list").innerHTML = "";
     return;
   }
-  const sb = window.supabase.createClient(sbUrl, sbKey);
 
-  const WIN_LABELS = { soft_tissue: "Mô mềm", lung: "Phổi (Tìm khí)", bone: "Xương" };
-  const SPATIAL_TYPES = new Set(["circle_range", "box_range", "keyframe_interp"]);
+  const sb = window.supabase.createClient(sbUrl, sbKey);
 
   const state = {
     studentId: localStorage.getItem("ct_mssv") || "",
@@ -229,35 +441,359 @@
     cases: [],
     activeCase: null,
     questions: [],
+    shuffledChoices: {}, // qId -> array of choices in display order
     activeQId: null,
-    answers: {},
-    windows: ["soft_tissue"],
+    activeClPinKey: null, // checklist item key currently waiting for a pin click
+    reviewClKey: null,    // checklist item key focused during review mode
+    answers: {},          // qId -> answer payload
     currentWin: "soft_tissue",
     currentSlice: 1,
     imgCache: new Map(),
-    loadToken: 0,
-    zoom: 1,
-    panX: 0,
-    panY: 0,
-    mode: "mark"
+    preloadToken: 0,
+    mode: "mark",
+    zoom: 1, panX: 0, panY: 0,
+    lastResult: null,
+    reviewMode: false
   };
 
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const round2 = (n) => Math.round(n * 100) / 100;
-  const padFile = (z, total) => String(z).padStart(Math.max(3, String(total).length), "0") + ".webp";
-  const imgUrl = (c, w, z) => `${String(c.base_image_url).replace(/\/+$/, "")}/${w}/${padFile(z, c.total_slices)}`;
+  $("home-mssv").value = state.studentId;
+  $("home-name").value = state.studentName;
 
-  $("inp-mssv").value = state.studentId;
-  $("inp-name").value = state.studentName;
+  // ---- VIEW SWITCHING ----
+  function showView(name) {
+    $("view-home").classList.toggle("hidden", name !== "home");
+    $("view-viewer").classList.toggle("hidden", name !== "viewer");
+    $("view-result").classList.toggle("hidden", name !== "result");
+    $("v-btn-home").classList.toggle("hidden", name === "home");
+  }
 
   function clearImgCache() {
+    state.preloadToken++;
     for (const entry of state.imgCache.values()) {
       if (entry && entry.isBlob && entry.src) URL.revokeObjectURL(entry.src);
     }
     state.imgCache.clear();
   }
 
+  // ---- MATH MIRRORS (FOR REVIEW OVERLAY COLORING) ----
+  function pointInPolygon(px, py, pts) {
+    if (!Array.isArray(pts) || pts.length < 3) return false;
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = Number(pts[i].x), yi = Number(pts[i].y);
+      const xj = Number(pts[j].x), yj = Number(pts[j].y);
+      if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-12) + xi)) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  function distToPolyEdges(px, py, pts) {
+    if (!Array.isArray(pts) || pts.length < 2) return 1e9;
+    let minD = 1e9;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const xi = Number(pts[i].x), yi = Number(pts[i].y);
+      const xj = Number(pts[j].x), yj = Number(pts[j].y);
+      const dx = xi - xj, dy = yi - yj;
+      const lenSq = dx * dx + dy * dy;
+      const t = lenSq === 0 ? 0 : clamp(((px - xj) * dx + (py - yj) * dy) / lenSq, 0, 1);
+      const d = Math.hypot(px - (xj + t * dx), py - (yj + t * dy));
+      if (d < minD) minD = d;
+    }
+    return minD;
+  }
+
+  function interpolateKF(kfs, z) {
+    if (!Array.isArray(kfs) || !kfs.length) return null;
+    const sorted = [...kfs].sort((a, b) => a.z - b.z);
+    const low = [...sorted].filter((k) => k.z <= z).pop();
+    const high = sorted.find((k) => k.z >= z);
+    if (!low || !high) return null;
+    const t = high.z === low.z ? 0 : (z - low.z) / (high.z - low.z);
+    return {
+      x: low.x + t * (high.x - low.x),
+      y: low.y + t * (high.y - low.y),
+      r: low.r + t * (high.r - low.r),
+      exact: high.z === low.z
+    };
+  }
+
+  function evalSpatialTarget(pin, target, defaultShape = "circle_range") {
+    if (!pin || !target) return { level: "miss", ratio: 0, dist: 1e9 };
+    const x = Number(pin.x), y = Number(pin.y), z = Number(pin.z);
+    if (![x, y, z].every(Number.isFinite)) return { level: "miss", ratio: 0, dist: 1e9 };
+    const shape = String(target.shape || defaultShape || "circle_range").toLowerCase();
+    const bufR = Math.max(0, Number(target.buffer_xy ?? target.buffer_r ?? 0));
+    const bufZ = Math.max(0, Number(target.buffer_z ?? 0));
+    const partial = clamp(Number(target.partial_ratio ?? 0.5), 0, 1);
+
+    if (shape === "circle_range") {
+      const zmin = Math.min(Number(target.z_min), Number(target.z_max));
+      const zmax = Math.max(Number(target.z_min), Number(target.z_max));
+      const r = Math.max(0, Number(target.r ?? 6));
+      const d = Math.hypot(x - Number(target.x), y - Number(target.y));
+      if (z >= zmin && z <= zmax && d <= r) return { level: "core", ratio: 1, dist: d };
+      if ((bufR > 0 || bufZ > 0) && z >= zmin - bufZ && z <= zmax + bufZ && d <= r + bufR) return { level: "buffer", ratio: partial, dist: d };
+      return { level: "miss", ratio: 0, dist: d };
+    }
+    if (shape === "box_range") {
+      const x1 = Math.min(Number(target.x_min), Number(target.x_max)), x2 = Math.max(Number(target.x_min), Number(target.x_max));
+      const y1 = Math.min(Number(target.y_min), Number(target.y_max)), y2 = Math.max(Number(target.y_min), Number(target.y_max));
+      const zmin = Math.min(Number(target.z_min), Number(target.z_max)), zmax = Math.max(Number(target.z_min), Number(target.z_max));
+      const d = Math.hypot(x - (x1 + x2) / 2, y - (y1 + y2) / 2);
+      if (z >= zmin && z <= zmax && x >= x1 && x <= x2 && y >= y1 && y <= y2) return { level: "core", ratio: 1, dist: d };
+      if ((bufR > 0 || bufZ > 0) && z >= zmin - bufZ && z <= zmax + bufZ && x >= x1 - bufR && x <= x2 + bufR && y >= y1 - bufR && y <= y2 + bufR) return { level: "buffer", ratio: partial, dist: d };
+      return { level: "miss", ratio: 0, dist: d };
+    }
+    if (shape === "polygon_range") {
+      const pts = target.points || [];
+      if (pts.length < 3) return { level: "miss", ratio: 0, dist: 1e9 };
+      const zmin = Math.min(Number(target.z_min), Number(target.z_max)), zmax = Math.max(Number(target.z_min), Number(target.z_max));
+      const inside = pointInPolygon(x, y, pts);
+      const d = inside ? 0 : distToPolyEdges(x, y, pts);
+      if (z >= zmin && z <= zmax && inside) return { level: "core", ratio: 1, dist: 0 };
+      if ((bufR > 0 || bufZ > 0) && z >= zmin - bufZ && z <= zmax + bufZ && (inside || d <= bufR)) return { level: "buffer", ratio: partial, dist: d };
+      return { level: "miss", ratio: 0, dist: d };
+    }
+    if (shape === "keyframe_interp") {
+      const kfs = [...(target.keyframes || [])].sort((a, b) => a.z - b.z);
+      if (!kfs.length) return { level: "miss", ratio: 0, dist: 1e9 };
+      const zmin = kfs[0].z, zmax = kfs[kfs.length - 1].z;
+      if (z >= zmin && z <= zmax) {
+        const ip = interpolateKF(kfs, z);
+        const d = Math.hypot(x - ip.x, y - ip.y);
+        if (d <= ip.r) return { level: "core", ratio: 1, dist: d };
+        if ((bufR > 0 || bufZ > 0) && d <= ip.r + bufR) return { level: "buffer", ratio: partial, dist: d };
+        return { level: "miss", ratio: 0, dist: d };
+      }
+      if ((bufR > 0 || bufZ > 0) && z >= zmin - bufZ && z <= zmax + bufZ) {
+        const ep = z < zmin ? kfs[0] : kfs[kfs.length - 1];
+        const d = Math.hypot(x - ep.x, y - ep.y);
+        if (d <= ep.r + bufR) return { level: "buffer", ratio: partial, dist: d };
+      }
+      return { level: "miss", ratio: 0, dist: 1e9 };
+    }
+    return { level: "miss", ratio: 0, dist: 1e9 };
+  }
+
+  function matchMultiPinsForReview(pins, ansData) {
+    const targets = Array.isArray(ansData.targets) ? ansData.targets : [];
+    const pairs = [];
+    for (let ti = 0; ti < targets.length; ti++) {
+      const tg = { ...targets[ti], buffer_r: ansData.buffer_r, buffer_z: ansData.buffer_z, partial_ratio: ansData.partial_ratio };
+      for (let pi = 0; pi < pins.length; pi++) {
+        const ev = evalSpatialTarget(pins[pi], tg, tg.shape || "circle_range");
+        if (ev.level === "core" || ev.level === "buffer") {
+          pairs.push({ ti, pi, level: ev.level, dist: ev.dist });
+        }
+      }
+    }
+    pairs.sort((a, b) => {
+      if (a.level !== b.level) return a.level === "core" ? -1 : 1;
+      return a.dist - b.dist;
+    });
+    const usedT = new Set(), usedP = new Set();
+    const pinLevel = pins.map(() => "miss");
+    const targetHit = targets.map(() => "miss");
+    for (const pair of pairs) {
+      if (usedT.has(pair.ti) || usedP.has(pair.pi)) continue;
+      usedT.add(pair.ti); usedP.add(pair.pi);
+      pinLevel[pair.pi] = pair.level;
+      targetHit[pair.ti] = pair.level;
+    }
+    return { pinLevel, targetHit };
+  }
+
+  // ---- HELPERS ----
+  function getMcqPins(opts) {
+    if (!opts) return [];
+    if (Array.isArray(opts.pins) && opts.pins.length) return opts.pins;
+    if (opts.pin && opts.pin.z !== undefined) return [{ ...opts.pin, label: "1", angle: -45 }];
+    return [];
+  }
+
+  function shouldShuffleMcq(q, c) {
+    if (q.options && typeof q.options.shuffle === "boolean") return q.options.shuffle;
+    return Boolean(c && c.shuffle_mcq);
+  }
+
+  function shuffleArr(arr) {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
+  function initShuffledChoices() {
+    state.shuffledChoices = {};
+    for (const q of state.questions) {
+      if (q.question_type !== "mcq") continue;
+      const raw = (q.options && Array.isArray(q.options.choices)) ? q.options.choices : [];
+      state.shuffledChoices[q.id] = shouldShuffleMcq(q, state.activeCase) ? shuffleArr(raw) : raw.slice();
+    }
+  }
+
+  function isChecklistItemVisible(item, selectedMap) {
+    if (!item || !item.show_if || !item.show_if.key || !Array.isArray(item.show_if.values)) return true;
+    const pv = selectedMap[item.show_if.key];
+    return pv !== undefined && item.show_if.values.includes(pv);
+  }
+
+  function pruneChecklistAnswers(q) {
+    const ans = state.answers[q.id];
+    if (!ans || !ans.selected) return;
+    const items = (q.options && Array.isArray(q.options.items)) ? q.options.items : [];
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const it of items) {
+        if (!isChecklistItemVisible(it, ans.selected)) {
+          if (ans.selected[it.key] !== undefined) { delete ans.selected[it.key]; changed = true; }
+          if (ans.pins && ans.pins[it.key] !== undefined) { delete ans.pins[it.key]; changed = true; }
+          if (state.activeClPinKey === it.key) state.activeClPinKey = null;
+        }
+      }
+    }
+  }
+
+  function getMissingChecklistPins(q) {
+    const ans = state.answers[q.id];
+    if (!ans || !ans.selected) return [];
+    const items = (q.options && Array.isArray(q.options.items)) ? q.options.items : [];
+    const missing = [];
+    for (const it of items) {
+      if (!isChecklistItemVisible(it, ans.selected)) continue;
+      const req = Array.isArray(it.require_pin_when) ? it.require_pin_when : [];
+      const val = ans.selected[it.key];
+      if (val && req.includes(val) && !(ans.pins && ans.pins[it.key])) {
+        missing.push(it.label || it.key);
+      }
+    }
+    return missing;
+  }
+
+  function isQuestionAnswered(q) {
+    const ans = state.answers[q.id];
+    if (!ans) return false;
+    if (SINGLE_PIN_TYPES.has(q.question_type)) return ans.z !== undefined;
+    if (q.question_type === "multi_pin") return Array.isArray(ans.pins) && ans.pins.length > 0;
+    if (q.question_type === "mcq") {
+      if (q.options && q.options.multiple) return Array.isArray(ans.selected_multiple) && ans.selected_multiple.length > 0;
+      return Boolean(ans.selected);
+    }
+    if (q.question_type === "checklist") {
+      return Boolean(ans.selected && Object.keys(ans.selected).length > 0);
+    }
+    return false;
+  }
+
+  function updateSliderIndicators(spec) {
+    const total = state.activeCase ? state.activeCase.total_slices : 1;
+    const barEl = $("slider-range-bar");
+    const bufEl = $("slider-range-buf");
+    const mEl = $("slider-range-markers");
+    const pct = (z) => total <= 1 ? 0 : clamp(((z - 1) / (total - 1)) * 100, 0, 100);
+    barEl.classList.add("hidden");
+    bufEl.classList.add("hidden");
+    mEl.innerHTML = "";
+    if (!spec || total < 1) return;
+
+    if (spec.range) {
+      const lo = Math.min(spec.range[0], spec.range[1]);
+      const hi = Math.max(spec.range[0], spec.range[1]);
+      barEl.style.left = pct(lo) + "%";
+      barEl.style.width = Math.max(1.2, pct(hi) - pct(lo)) + "%";
+      barEl.style.background = spec.color || "rgba(16,185,129,0.72)";
+      barEl.classList.remove("hidden");
+      if (spec.bufZ > 0) {
+        const blo = Math.max(1, lo - spec.bufZ), bhi = Math.min(total, hi + spec.bufZ);
+        bufEl.style.left = pct(blo) + "%";
+        bufEl.style.width = Math.max(1.2, pct(bhi) - pct(blo)) + "%";
+        bufEl.classList.remove("hidden");
+      }
+    }
+    const parts = [];
+    if (Array.isArray(spec.subRanges)) {
+      spec.subRanges.forEach((sr) => {
+        const lo = Math.min(sr.z1, sr.z2), hi = Math.max(sr.z1, sr.z2);
+        parts.push(`<div style="position:absolute; top:1px; bottom:1px; left:${pct(lo)}%; width:${Math.max(1.2, pct(hi) - pct(lo))}%; background:${sr.color}; border-radius:999px;"></div>`);
+      });
+    }
+    if (Array.isArray(spec.dots)) {
+      spec.dots.forEach((d) => {
+        parts.push(`<div class="slider-marker" style="left:${pct(d.z)}%; background:${d.color || "#38bdf8"};" title="Lát ${d.z}"></div>`);
+      });
+    }
+    mEl.innerHTML = parts.join("");
+  }
+
+  function matchLevelLabel(lvl) {
+    if (lvl === "core") return { text: "Đúng hoàn toàn", cls: "badge-practice" };
+    if (lvl === "buffer") return { text: "Vùng đệm (một phần)", cls: "badge-warn" };
+    if (lvl === "partial") return { text: "Đúng một phần", cls: "badge-warn" };
+    if (lvl === "unanswered") return { text: "Bỏ trống", cls: "badge-gray" };
+    return { text: "Chưa đúng", cls: "badge-exam" };
+  }
+
+  // ---- HOME: LOAD CASES ----
+  async function loadCases() {
+    $("cases-list").innerHTML = '<div class="muted">Đang tải danh sách ca bệnh...</div>';
+    const { data, error } = await sb.from("cases").select("*").eq("is_published", true).order("created_at", { ascending: false });
+    if (error) {
+      $("cases-list").innerHTML = `<div class="msg-err">Lỗi tải ca bệnh: ${esc(error.message)}</div>`;
+      return;
+    }
+    state.cases = data || [];
+    if (!state.cases.length) {
+      $("cases-list").innerHTML = '<div class="muted">Hiện chưa có ca bệnh nào được mở.</div>';
+      return;
+    }
+    $("cases-list").innerHTML = state.cases.map((c) => {
+      const modeBadge = c.exam_mode === "practice"
+        ? '<span class="badge badge-practice">Luyện tập (làm lại tự do)</span>'
+        : '<span class="badge badge-exam">Thi thật (1 lần nộp)</span>';
+      const revBadge = c.show_review
+        ? '<span class="badge badge-review">Có xem lại đáp án</span>'
+        : "";
+      const vig = c.clinical_vignette
+        ? `<div class="muted" style="line-height:1.4; max-height:60px; overflow:hidden;">${esc(c.clinical_vignette)}</div>`
+        : '<div class="muted">Bấm vào để xem phim CT và trả lời câu hỏi.</div>';
+      return `
+        <div class="case-card">
+          <div>
+            <div style="font-weight:700; font-size:15.5px; margin-bottom:4px;">${esc(c.title)}</div>
+            <div style="margin-bottom:6px;">${modeBadge}${revBadge}<span class="badge badge-gray">${c.total_slices} lát</span></div>
+            ${vig}
+          </div>
+          <button type="button" class="btn btn-primary" data-start-case="${esc(c.id)}" style="width:100%;">Bắt đầu làm bài</button>
+        </div>`;
+    }).join("");
+
+    $("cases-list").querySelectorAll("[data-start-case]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const sid = $("home-mssv").value.trim();
+        const sname = $("home-name").value.trim();
+        if (!sid || !sname) {
+          $("home-err").textContent = "Vui lòng nhập đầy đủ MSSV và Họ tên trước khi bắt đầu.";
+          $("home-err").classList.remove("hidden");
+          return;
+        }
+        $("home-err").classList.add("hidden");
+        state.studentId = sid;
+        state.studentName = sname;
+        localStorage.setItem("ct_mssv", sid);
+        localStorage.setItem("ct_name", sname);
+        const c = state.cases.find((x) => x.id === b.dataset.startCase);
+        if (c) startCase(c);
+      });
+    });
+  }
+  $("btn-reload-cases").addEventListener("click", loadCases);
+
+  // ---- IMAGE LOADING & PRELOAD ----
   async function loadOneImage(url) {
     try {
       const res = await fetch(url, { mode: "cors" });
@@ -279,215 +815,169 @@
     }
   }
 
-  function bindHold(btnId, delta, getSlice, setSlice) {
-    const btn = $(btnId);
-    if (!btn) return;
-    let timer = null;
-    let ticks = 0;
-    let activePointerId = null;
-
-    const stop = (e) => {
-      if (e && activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
-      clearTimeout(timer);
-      timer = null;
-      ticks = 0;
-      if (activePointerId !== null) {
-        try {
-          if (btn.hasPointerCapture && btn.hasPointerCapture(activePointerId)) {
-            btn.releasePointerCapture(activePointerId);
-          }
-        } catch {}
-        activePointerId = null;
-      }
-    };
-
-    const step = () => {
-      const before = getSlice();
-      setSlice(before + delta);
-      if (getSlice() === before) { stop(); return; }
-      ticks++;
-      const delay = ticks < 8 ? 110 : ticks < 20 ? 60 : 35;
-      timer = setTimeout(step, delay);
-    };
-
-    btn.addEventListener("pointerdown", (e) => {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      e.preventDefault();
-      stop();
-      activePointerId = e.pointerId;
-      try { btn.setPointerCapture(e.pointerId); } catch {}
-      const before = getSlice();
-      setSlice(before + delta);
-      if (getSlice() !== before) {
-        timer = setTimeout(step, 260);
-      }
-    });
-
-    ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) =>
-      btn.addEventListener(ev, stop)
-    );
-    btn.addEventListener("pointerleave", (e) => {
-      if (e.pointerType === "mouse" && activePointerId !== null) {
-        try {
-          if (!btn.hasPointerCapture || !btn.hasPointerCapture(activePointerId)) stop(e);
-        } catch { stop(e); }
-      }
-    });
-    btn.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        setSlice(getSlice() + delta);
-      }
-    });
-    btn.addEventListener("contextmenu", (e) => e.preventDefault());
-    window.addEventListener("blur", () => { if (activePointerId !== null) stop(); });
-  }
-
-  function showScreen(name) {
-    ["screen-home", "screen-loading", "screen-exam", "screen-result"].forEach((id) =>
-      $(id).classList.toggle("hidden", id !== name)
-    );
-    $("btn-back-home").classList.toggle("hidden", name === "screen-home");
-  }
-
-  function goHome() {
-    state.loadToken++;
-    clearImgCache();
-    state.activeCase = null;
-    $("ct-img").removeAttribute("src");
-    showScreen("screen-home");
-    loadCases();
-  }
-
-  async function loadCases() {
-    const { data, error } = await sb.from("cases").select("*").order("created_at", { ascending: true });
-    if (error) {
-      $("cases-list").innerHTML = `<div class="alert-err">Lỗi tải danh sách ca: ${esc(error.message)}</div>`;
-      return;
-    }
-    state.cases = data || [];
-    if (!state.cases.length) {
-      $("cases-list").innerHTML = '<p class="muted">Chưa có ca bệnh nào được mở. Giảng viên hãy thêm ca tại trang <b>admin.html</b>.</p>';
-      return;
-    }
-    $("cases-list").innerHTML = state.cases.map((c) => `
-      <div class="case-item">
-        <div>
-          <div style="font-weight:700; font-size:15px;">${esc(c.title)}</div>
-          <div class="muted">${c.total_slices} lát cắt ngang</div>
-        </div>
-        <button type="button" class="btn btn-primary" data-start-case="${esc(c.id)}">Bắt đầu</button>
-      </div>
-    `).join("");
-    $("cases-list").querySelectorAll("[data-start-case]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const sid = $("inp-mssv").value.trim();
-        const sname = $("inp-name").value.trim();
-        if (!sid || !sname) {
-          $("home-err").textContent = "Vui lòng nhập đầy đủ MSSV và Họ tên trước khi mở ca bệnh.";
-          $("home-err").classList.remove("hidden");
-          return;
-        }
-        $("home-err").classList.add("hidden");
-        state.studentId = sid;
-        state.studentName = sname;
-        localStorage.setItem("ct_mssv", sid);
-        localStorage.setItem("ct_name", sname);
-        $("hdr-student").textContent = `${sname} (${sid})`;
-        const chosen = state.cases.find((x) => x.id === btn.dataset.startCase);
-        if (chosen) startCase(chosen);
-      });
-    });
-  }
-
-  async function preloadImages(c, windows, myToken) {
-    clearImgCache();
-    const orderedWins = [state.currentWin, ...windows.filter((w) => w !== state.currentWin)];
+  async function preloadCaseImages(c) {
+    const token = ++state.preloadToken;
+    const allWins = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
+    const wins = [state.currentWin, ...allWins.filter((w) => w !== state.currentWin)];
     const tasks = [];
-    for (const w of orderedWins) {
-      for (let z = 1; z <= c.total_slices; z++) tasks.push({ w, z, url: imgUrl(c, w, z) });
-    }
-    const total = tasks.length;
-    let done = 0, failed = 0, idx = 0;
+    for (const w of wins) for (let z = 1; z <= c.total_slices; z++) tasks.push({ w, z, url: imgUrl(c, w, z) });
+    if (!tasks.length) return;
+
+    let done = 0, idx = 0;
     const update = () => {
-      if (state.loadToken !== myToken) return;
-      const pct = total ? Math.round((done / total) * 100) : 100;
-      $("load-fill").style.width = pct + "%";
-      $("load-text").textContent = `${pct}% (${done}/${total} ảnh)`;
+      if (token !== state.preloadToken) return;
+      const pct = Math.round((done / tasks.length) * 100);
+      $("v-preload-bar").style.width = pct + "%";
+      $("v-preload-text").textContent = pct >= 100 ? "Đã nạp sẵn phim" : `Tải phim ${pct}%`;
     };
     update();
+
     const worker = async () => {
       while (idx < tasks.length) {
-        if (state.loadToken !== myToken) return;
+        if (token !== state.preloadToken) return;
         const t = tasks[idx++];
+        const key = `${t.w}:${t.z}`;
+        if (state.imgCache.has(key)) { done++; update(); continue; }
         const entry = await loadOneImage(t.url);
         if (entry) {
-          if (state.loadToken === myToken) {
-            state.imgCache.set(`${t.w}:${t.z}`, entry);
-          } else if (entry.isBlob) {
-            URL.revokeObjectURL(entry.src);
-          }
-        } else {
-          failed++;
+          if (token === state.preloadToken) state.imgCache.set(key, entry);
+          else if (entry.isBlob) URL.revokeObjectURL(entry.src);
         }
         done++;
         update();
       }
     };
-    await Promise.all(Array.from({ length: Math.min(12, total) }, worker));
-    return failed;
+    await Promise.all(Array.from({ length: Math.min(8, tasks.length) }, worker));
   }
 
+  // ---- START / RETRY / HOME ----
   async function startCase(c) {
-    const myToken = ++state.loadToken;
+    clearImgCache();
     state.activeCase = c;
-    state.windows = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
-    state.currentWin = state.windows[0];
-    state.currentSlice = 1;
     state.answers = {};
+    state.activeClPinKey = null;
+    state.reviewClKey = null;
+    state.reviewMode = false;
+    state.lastResult = null;
     state.zoom = 1; state.panX = 0; state.panY = 0;
-    $("submit-err").classList.add("hidden");
-    $("load-warn").classList.add("hidden");
-    $("load-title").textContent = `Đang tải phim: ${c.title}`;
-    showScreen("screen-loading");
 
-    const qRes = await sb.from("questions").select("*").eq("case_id", c.id).order("order_index", { ascending: true });
-    if (state.loadToken !== myToken) return;
-    if (qRes.error) {
-      $("load-warn").textContent = "Lỗi tải câu hỏi: " + qRes.error.message;
-      $("load-warn").classList.remove("hidden");
+    const wins = Array.isArray(c.windows) && c.windows.length ? c.windows : ["soft_tissue"];
+    state.currentWin = wins[0];
+    state.currentSlice = Math.max(1, Math.round(c.total_slices / 2));
+
+    $("v-case-title").textContent = c.title;
+    $("v-case-mode-badge").innerHTML = c.exam_mode === "practice"
+      ? '<span class="badge badge-practice">Luyện tập</span>'
+      : '<span class="badge badge-exam">Thi thật</span>';
+
+    const hasVig = Boolean(c.clinical_vignette && c.clinical_vignette.trim());
+    $("v-btn-toggle-vig").classList.toggle("hidden", !hasVig);
+    $("v-vig-box").textContent = hasVig ? c.clinical_vignette.trim() : "";
+    $("v-vig-box").classList.add("hidden");
+    $("v-btn-toggle-vig").textContent = "Tóm tắt lâm sàng";
+
+    $("slice-slider").max = c.total_slices;
+    $("submit-err").classList.add("hidden");
+    $("q-list").innerHTML = '<div class="muted">Đang tải câu hỏi...</div>';
+
+    syncReviewChrome();
+    renderWinButtons();
+    applyTransform();
+    setSlice(state.currentSlice);
+    showView("viewer");
+
+    // Fetch questions (RLS blocks answer_keys for anon)
+    const { data: qs, error } = await sb
+      .from("questions")
+      .select("id, case_id, order_index, question_type, prompt, options, points")
+      .eq("case_id", c.id)
+      .order("order_index", { ascending: true });
+
+    if (error) {
+      $("q-list").innerHTML = `<div class="msg-err">Lỗi tải câu hỏi: ${esc(error.message)}</div>`;
       return;
     }
-    state.questions = qRes.data || [];
+    state.questions = qs || [];
+    initShuffledChoices();
     state.activeQId = state.questions.length ? state.questions[0].id : null;
+    if (state.activeQId) onSelectQuestion(state.activeQId, true);
+    else { renderQuestions(); renderOverlay(); }
 
-    const failed = await preloadImages(c, state.windows, myToken);
-    if (state.loadToken !== myToken) return;
-    if (failed > 0) {
-      $("load-warn").textContent = `Lưu ý: Có ${failed} ảnh không tải được. Kiểm tra lại base_image_url và tên file 001.webp.`;
-      $("load-warn").classList.remove("hidden");
-      await new Promise((r) => setTimeout(r, 1500));
-      if (state.loadToken !== myToken) return;
-    }
-
-    $("exam-case-title").textContent = c.title;
-    $("exam-vignette").textContent = c.clinical_vignette || "Không có tóm tắt lâm sàng thêm.";
-    $("slice-slider").max = c.total_slices;
-    renderWindowButtons();
-    renderQuestions();
-    applyTransform();
-    setSlice(Math.max(1, Math.min(c.total_slices, Math.round(c.total_slices / 2))));
-    showScreen("screen-exam");
+    preloadCaseImages(c);
   }
 
-  function renderWindowButtons() {
-    $("win-btns").innerHTML = state.windows.map((w) =>
+  function retryCase() {
+    if (!state.activeCase) return;
+    state.answers = {};
+    state.activeClPinKey = null;
+    state.reviewClKey = null;
+    state.reviewMode = false;
+    state.lastResult = null;
+    state.zoom = 1; state.panX = 0; state.panY = 0;
+    initShuffledChoices();
+    state.activeQId = state.questions.length ? state.questions[0].id : null;
+    $("submit-err").classList.add("hidden");
+    syncReviewChrome();
+    applyTransform();
+    if (state.activeQId) onSelectQuestion(state.activeQId, true);
+    else { renderQuestions(); renderOverlay(); }
+    showView("viewer");
+  }
+
+  function goHome() {
+    clearImgCache();
+    state.activeCase = null;
+    state.questions = [];
+    state.answers = {};
+    state.activeQId = null;
+    state.activeClPinKey = null;
+    state.reviewClKey = null;
+    state.reviewMode = false;
+    state.lastResult = null;
+    showView("home");
+    loadCases();
+  }
+
+  $("v-btn-home").addEventListener("click", goHome);
+  $("res-btn-home").addEventListener("click", goHome);
+  $("res-btn-retry").addEventListener("click", retryCase);
+  $("v-btn-retry-top").addEventListener("click", retryCase);
+  $("v-btn-back-result").addEventListener("click", () => showView("result"));
+  $("v-btn-toggle-vig").addEventListener("click", () => {
+    const open = $("v-vig-box").classList.toggle("hidden");
+    $("v-btn-toggle-vig").textContent = open ? "Tóm tắt lâm sàng" : "Ẩn tóm tắt";
+  });
+
+  function syncReviewChrome() {
+    const rev = state.reviewMode;
+    $("v-review-banner").classList.toggle("hidden", !rev);
+    $("q-submit-bar").classList.toggle("hidden", rev);
+    $("review-legend").classList.toggle("hidden", !rev);
+    $("mode-mark").classList.toggle("hidden", rev);
+    $("q-panel-title").textContent = rev ? "Xem lại đáp án" : "Danh sách câu hỏi";
+    $("v-btn-retry-top").classList.toggle("hidden", !(rev && state.lastResult && state.lastResult.is_practice));
+    if (rev) {
+      setMode("pan");
+      $("v-review-score").textContent = state.lastResult
+        ? `— Điểm: ${state.lastResult.total_score} / ${state.lastResult.max_score}`
+        : "";
+    } else {
+      setMode("mark");
+    }
+  }
+
+  // ---- VIEWER CONTROLS ----
+  function renderWinButtons() {
+    if (!state.activeCase) return;
+    const wins = Array.isArray(state.activeCase.windows) && state.activeCase.windows.length
+      ? state.activeCase.windows : ["soft_tissue"];
+    $("v-win-btns").innerHTML = wins.map((w) =>
       `<button type="button" class="btn btn-sm ${w === state.currentWin ? "active" : ""}" data-win="${esc(w)}">${esc(WIN_LABELS[w] || w)}</button>`
     ).join("");
-    $("win-btns").querySelectorAll("[data-win]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.currentWin = btn.dataset.win;
-        renderWindowButtons();
+    $("v-win-btns").querySelectorAll("[data-win]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.currentWin = b.dataset.win;
+        renderWinButtons();
         setSlice(state.currentSlice);
       });
     });
@@ -495,223 +985,118 @@
 
   function setSlice(z) {
     if (!state.activeCase) return;
-    const total = state.activeCase.total_slices;
-    state.currentSlice = Math.max(1, Math.min(total, Math.round(z)));
-    const cached = state.imgCache.get(`${state.currentWin}:${state.currentSlice}`);
+    state.currentSlice = clamp(Math.round(z), 1, state.activeCase.total_slices);
+    const key = `${state.currentWin}:${state.currentSlice}`;
+    const cached = state.imgCache.get(key);
     $("ct-img").src = cached ? cached.src : imgUrl(state.activeCase, state.currentWin, state.currentSlice);
     $("slice-slider").value = state.currentSlice;
-    $("slice-badge").textContent = `Lát ${state.currentSlice} / ${total}`;
+    $("v-slice-badge").textContent = `Lát ${state.currentSlice} / ${state.activeCase.total_slices}`;
     renderOverlay();
   }
 
   function applyTransform() {
-    $("viewer-stage").style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+    $("ct-stage").style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
     $("zoom-text").textContent = `${Math.round(state.zoom * 100)}%`;
   }
-
-  function renderOverlay() {
-    const q = state.questions.find((x) => x.id === state.activeQId);
-    const svg = $("ct-overlay");
-    if (!q) { svg.innerHTML = ""; return; }
-    let markup = "";
-    const pin = q.options && q.options.pin;
-    if (q.question_type === "mcq" && pin && Number(pin.z) === state.currentSlice) {
-      const px = Number(pin.x), py = Number(pin.y);
-      markup += `
-        <circle cx="${px}" cy="${py}" r="2.8" fill="none" stroke="#f59e0b" stroke-width="0.9"/>
-        <circle cx="${px}" cy="${py}" r="0.8" fill="#f59e0b"/>
-        <line x1="${px + 2.5}" y1="${py - 2.5}" x2="${Math.min(98, px + 9)}" y2="${Math.max(2, py - 9)}" stroke="#f59e0b" stroke-width="1"/>
-      `;
-    }
-    const ans = state.answers[q.id];
-    if (SPATIAL_TYPES.has(q.question_type) && ans && Number(ans.z) === state.currentSlice) {
-      const ax = Number(ans.x), ay = Number(ans.y);
-      markup += `
-        <circle cx="${ax}" cy="${ay}" r="2.2" fill="rgba(16,185,129,0.28)" stroke="#10b981" stroke-width="0.8"/>
-        <line x1="${ax - 3.8}" y1="${ay}" x2="${ax + 3.8}" y2="${ay}" stroke="#10b981" stroke-width="0.6"/>
-        <line x1="${ax}" y1="${ay - 3.8}" x2="${ax}" y2="${ay + 3.8}" stroke="#10b981" stroke-width="0.6"/>
-      `;
-    }
-    svg.innerHTML = markup;
-  }
-
-  function isAnswered(q) {
-    const a = state.answers[q.id];
-    if (!a) return false;
-    if (SPATIAL_TYPES.has(q.question_type)) return typeof a.x === "number" && typeof a.z === "number";
-    if (q.question_type === "mcq") return Boolean(a.selected);
-    if (q.question_type === "checklist") {
-      const items = (q.options && Array.isArray(q.options.items)) ? q.options.items : [];
-      return items.length > 0 && a.selected && items.every((it) => Object.prototype.hasOwnProperty.call(a.selected, it.key));
-    }
-    return false;
-  }
-
-  function renderQuestions() {
-    const box = $("questions-list");
-    const clearAllBtn = $("btn-clear-all");
-    if (clearAllBtn) clearAllBtn.classList.toggle("hidden", Object.keys(state.answers).length === 0);
-
-    if (!state.questions.length) {
-      box.innerHTML = '<div class="card muted">Ca bệnh này chưa có câu hỏi nào.</div>';
-      return;
-    }
-    box.innerHTML = state.questions.map((q, idx) => {
-      const active = q.id === state.activeQId;
-      const done = isAnswered(q);
-      const ans = state.answers[q.id] || {};
-      let body = "";
-
-      if (SPATIAL_TYPES.has(q.question_type)) {
-        const hasPin = typeof ans.x === "number";
-        body = `
-          <div class="muted" style="margin-top:6px;">
-            ${hasPin
-              ? `Đã ghim tại <b>lát ${ans.z}</b> (${ans.x}%, ${ans.y}%). Chạm lại lên phim để đổi vị trí.`
-              : `Chọn câu hỏi này và <b>chạm trực tiếp lên vị trí tổn thương</b> trên phim CT.`}
-          </div>
-          ${hasPin ? `
-            <div style="display:flex; gap:6px; margin-top:8px;">
-              <button type="button" class="btn btn-sm btn-info" data-goto-slice="${ans.z}" data-q="${esc(q.id)}">Tới lát ${ans.z}</button>
-              <button type="button" class="btn btn-sm btn-clear" data-clear-q="${esc(q.id)}">Xóa ghim</button>
-            </div>` : ""}
-        `;
-      } else if (q.question_type === "mcq") {
-        const choices = (q.options && Array.isArray(q.options.choices)) ? q.options.choices : [];
-        const pin = q.options && q.options.pin;
-        if (pin && pin.z) {
-          body += `<button type="button" class="btn btn-sm btn-info" style="margin:6px 0;" data-goto-slice="${Number(pin.z)}" data-q="${esc(q.id)}">Xem mũi tên ở lát ${Number(pin.z)}</button>`;
-        }
-        body += choices.map((ch) => `
-          <button type="button" class="choice-btn ${ans.selected === ch.key ? "selected" : ""}" data-mcq-q="${esc(q.id)}" data-mcq-val="${esc(ch.key)}">
-            <b>${esc(ch.key)}.</b> ${esc(ch.text)}
-          </button>
-        `).join("");
-        if (ans.selected) {
-          body += `
-            <div style="display:flex; gap:6px; margin-top:8px;">
-              <button type="button" class="btn btn-sm btn-clear" data-clear-q="${esc(q.id)}">Xóa lựa chọn</button>
-            </div>`;
-        }
-      } else if (q.question_type === "checklist") {
-        const items = (q.options && Array.isArray(q.options.items)) ? q.options.items : [];
-        const sel = ans.selected || {};
-        const hasAny = Object.keys(sel).length > 0;
-        body = items.map((it) => {
-          const itemSelected = Object.prototype.hasOwnProperty.call(sel, it.key);
-          return `
-            <div class="cl-row">
-              <span style="font-size:14px;">${esc(it.label)}</span>
-              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                ${(it.choices || []).map((ch) => `
-                  <button type="button" class="btn btn-sm ${sel[it.key] === ch.value ? "active" : ""}"
-                    data-cl-q="${esc(q.id)}" data-cl-k="${esc(it.key)}" data-cl-v="${esc(ch.value)}">${esc(ch.label)}</button>
-                `).join("")}
-                ${itemSelected ? `
-                  <button type="button" class="btn btn-sm btn-clear" style="min-width:32px; padding:5px 8px;"
-                    title="Xóa lựa chọn mục này" aria-label="Xóa lựa chọn mục ${esc(it.label)}"
-                    data-clear-cl-q="${esc(q.id)}" data-clear-cl-k="${esc(it.key)}">×</button>
-                ` : ""}
-              </div>
-            </div>
-          `;
-        }).join("");
-        if (hasAny) {
-          body += `
-            <div style="display:flex; gap:6px; margin-top:8px;">
-              <button type="button" class="btn btn-sm btn-clear" data-clear-q="${esc(q.id)}">Xóa tất cả lựa chọn</button>
-            </div>`;
-        }
-      }
-
-      return `
-        <div class="q-card ${active ? "active" : ""}" data-select-q="${esc(q.id)}">
-          <div class="q-head">
-            <span>Câu ${idx + 1} <span class="muted">(${q.points} điểm)</span></span>
-            <span class="tag ${done ? "done" : ""}">${done ? "Đã làm" : "Chưa làm"}</span>
-          </div>
-          <div style="font-size:15px; line-height:1.45;">${esc(q.prompt)}</div>
-          ${body}
-        </div>
-      `;
-    }).join("");
-
-    box.querySelectorAll("[data-select-q]").forEach((card) => {
-      card.addEventListener("click", (e) => {
-        if (e.target.closest("button")) return;
-        state.activeQId = card.dataset.selectQ;
-        renderQuestions();
-        renderOverlay();
-      });
-    });
-    box.querySelectorAll("[data-goto-slice]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.activeQId = btn.dataset.q;
-        setSlice(Number(btn.dataset.gotoSlice));
-        renderQuestions();
-      });
-    });
-    box.querySelectorAll("[data-clear-q]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.activeQId = btn.dataset.clearQ;
-        delete state.answers[btn.dataset.clearQ];
-        renderQuestions();
-        renderOverlay();
-      });
-    });
-    box.querySelectorAll("[data-clear-cl-q]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const qid = btn.dataset.clearClQ;
-        const k = btn.dataset.clearClK;
-        state.activeQId = qid;
-        if (state.answers[qid] && state.answers[qid].selected) {
-          delete state.answers[qid].selected[k];
-          if (!Object.keys(state.answers[qid].selected).length) {
-            delete state.answers[qid];
-          }
-        }
-        renderQuestions();
-      });
-    });
-    box.querySelectorAll("[data-mcq-q]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.activeQId = btn.dataset.mcqQ;
-        state.answers[btn.dataset.mcqQ] = { selected: btn.dataset.mcqVal };
-        renderQuestions();
-        renderOverlay();
-      });
-    });
-    box.querySelectorAll("[data-cl-q]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const qid = btn.dataset.clQ;
-        state.activeQId = qid;
-        if (!state.answers[qid]) state.answers[qid] = { selected: {} };
-        state.answers[qid].selected[btn.dataset.clK] = btn.dataset.clV;
-        renderQuestions();
-      });
-    });
-  }
-
-  // Viewer interactions (mouse + touch)
-  const viewport = $("viewer-viewport");
-  const stage = $("viewer-stage");
-  let dragStart = null;
 
   function setMode(m) {
     state.mode = m;
     $("mode-mark").classList.toggle("active", m === "mark");
     $("mode-pan").classList.toggle("active", m === "pan");
-    stage.classList.toggle("pan-mode", m === "pan");
-    viewport.style.touchAction = m === "pan" ? "none" : "pan-y";
+    const stage = $("ct-stage");
+    stage.classList.toggle("pan-mode", m === "pan" && !state.reviewMode);
+    stage.classList.toggle("readonly", state.reviewMode);
+    updateViewerHint();
   }
-  $("mode-mark").addEventListener("click", () => setMode("mark"));
+
+  function updateViewerHint() {
+    if (state.reviewMode) {
+      $("viewer-hint").textContent = "Chế độ xem lại: kéo thanh trượt hoặc chạm câu hỏi bên phải để đối chiếu.";
+      return;
+    }
+    const q = state.questions.find((x) => x.id === state.activeQId);
+    if (!q) { $("viewer-hint").textContent = "Lăn chuột, kéo thanh trượt hoặc nhấn giữ mũi tên để đổi lát."; return; }
+    if (state.mode === "pan") { $("viewer-hint").textContent = "Kéo để di chuyển phim • chụm 2 ngón hoặc bấm +/- để phóng to."; return; }
+    if (SINGLE_PIN_TYPES.has(q.question_type)) {
+      $("viewer-hint").textContent = `Câu ${q.order_index}: chạm 1 điểm lên đúng cấu trúc trên phim CT.`;
+    } else if (q.question_type === "multi_pin") {
+      $("viewer-hint").textContent = `Câu ${q.order_index}: chạm để thêm ghim (mỗi lần chạm = 1 mục tiêu).`;
+    } else if (q.question_type === "checklist" && state.activeClPinKey) {
+      $("viewer-hint").textContent = `Đang ghim vị trí cho mục bảng kiểm "${state.activeClPinKey}" — chạm lên phim CT.`;
+    } else {
+      $("viewer-hint").textContent = "Lăn chuột, kéo thanh trượt hoặc nhấn giữ mũi tên để đổi lát.";
+    }
+  }
+
+  $("mode-mark").addEventListener("click", () => { if (!state.reviewMode) setMode("mark"); });
   $("mode-pan").addEventListener("click", () => setMode("pan"));
-  setMode("mark");
+  $("slice-slider").addEventListener("input", (e) => setSlice(Number(e.target.value)));
+  $("zoom-in").addEventListener("click", () => { state.zoom = Math.min(5, state.zoom * 1.25); applyTransform(); });
+  $("zoom-out").addEventListener("click", () => { state.zoom = Math.max(0.5, state.zoom / 1.25); applyTransform(); });
+  $("zoom-reset").addEventListener("click", () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyTransform(); });
+
+  function bindHold(btnId, delta) {
+    const btn = $(btnId);
+    let timer = null, ticks = 0, activePointerId = null;
+    const stop = (e) => {
+      if (e && activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+      clearTimeout(timer); timer = null; ticks = 0;
+      if (activePointerId !== null) {
+        try { if (btn.hasPointerCapture && btn.hasPointerCapture(activePointerId)) btn.releasePointerCapture(activePointerId); } catch {}
+        activePointerId = null;
+      }
+    };
+    const step = () => {
+      const before = state.currentSlice;
+      setSlice(before + delta);
+      if (state.currentSlice === before) { stop(); return; }
+      ticks++;
+      timer = setTimeout(step, ticks < 8 ? 110 : ticks < 20 ? 60 : 35);
+    };
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault(); stop();
+      activePointerId = e.pointerId;
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+      const before = state.currentSlice;
+      setSlice(before + delta);
+      if (state.currentSlice !== before) timer = setTimeout(step, 260);
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => btn.addEventListener(ev, stop));
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    window.addEventListener("blur", () => { if (activePointerId !== null) stop(); });
+  }
+  bindHold("btn-prev", -1);
+  bindHold("btn-next", 1);
+
+  document.addEventListener("keydown", (e) => {
+    if ($("view-viewer").classList.contains("hidden")) return;
+    if (["INPUT", "TEXTAREA", "SELECT"].includes((document.activeElement || {}).tagName)) return;
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") { e.preventDefault(); setSlice(state.currentSlice + 1); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowLeft") { e.preventDefault(); setSlice(state.currentSlice - 1); }
+  });
+
+  // ---- VIEWPORT POINTER (TAP, PAN, PINCH-ZOOM) ----
+  const viewport = $("ct-viewport");
+  const stage = $("ct-stage");
+  const activePointers = new Map();
+  let dragStart = null;
+  let pinchStart = null;
+  let wasPinching = false;
+
+  function stagePoint(e) {
+    const rect = stage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    if (x < 0 || x > 100 || y < 0 || y > 100) return null;
+    return { x: round2(x), y: round2(y) };
+  }
 
   viewport.addEventListener("wheel", (e) => {
     e.preventDefault();
     if (e.ctrlKey) {
-      state.zoom = Math.max(0.5, Math.min(5, state.zoom * (e.deltaY < 0 ? 1.15 : 0.87)));
+      state.zoom = clamp(state.zoom * (e.deltaY < 0 ? 1.15 : 0.87), 0.5, 5);
       applyTransform();
     } else {
       setSlice(state.currentSlice + (e.deltaY > 0 ? 1 : -1));
@@ -719,87 +1104,770 @@
   }, { passive: false });
 
   viewport.addEventListener("pointerdown", (e) => {
-    dragStart = { x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY };
-    if (state.mode === "pan") viewport.setPointerCapture(e.pointerId);
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { viewport.setPointerCapture(e.pointerId); } catch {}
+    if (activePointers.size === 2) {
+      const [p1, p2] = [...activePointers.values()];
+      pinchStart = {
+        dist: Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y)),
+        zoom: state.zoom,
+        panX: state.panX,
+        panY: state.panY,
+        midX: (p1.x + p2.x) / 2,
+        midY: (p1.y + p2.y) / 2
+      };
+      wasPinching = true;
+      dragStart = null;
+      return;
+    }
+    if (activePointers.size === 1) {
+      wasPinching = false;
+      dragStart = { id: e.pointerId, x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY };
+    }
   });
 
   viewport.addEventListener("pointermove", (e) => {
-    if (!dragStart || state.mode !== "pan") return;
-    state.panX = dragStart.panX + (e.clientX - dragStart.x);
-    state.panY = dragStart.panY + (e.clientY - dragStart.y);
-    applyTransform();
-  });
-
-  viewport.addEventListener("pointerup", (e) => {
-    if (!dragStart) return;
-    const dist = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
-    dragStart = null;
-    if (state.mode === "mark" && dist < 8) {
-      const q = state.questions.find((x) => x.id === state.activeQId);
-      if (!q || !SPATIAL_TYPES.has(q.question_type)) return;
-      const rect = stage.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const xPct = ((e.clientX - rect.left) / rect.width) * 100;
-      const yPct = ((e.clientY - rect.top) / rect.height) * 100;
-      if (xPct < 0 || xPct > 100 || yPct < 0 || yPct > 100) return;
-      state.answers[q.id] = { x: round2(xPct), y: round2(yPct), z: state.currentSlice };
-      renderQuestions();
-      renderOverlay();
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 2 && pinchStart) {
+      const [p1, p2] = [...activePointers.values()];
+      const curDist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      const curMidX = (p1.x + p2.x) / 2;
+      const curMidY = (p1.y + p2.y) / 2;
+      state.zoom = clamp(pinchStart.zoom * (curDist / pinchStart.dist), 0.5, 5);
+      state.panX = pinchStart.panX + (curMidX - pinchStart.midX);
+      state.panY = pinchStart.panY + (curMidY - pinchStart.midY);
+      applyTransform();
+      return;
+    }
+    if (dragStart && dragStart.id === e.pointerId && (state.mode === "pan" || state.reviewMode)) {
+      state.panX = dragStart.panX + (e.clientX - dragStart.x);
+      state.panY = dragStart.panY + (e.clientY - dragStart.y);
+      applyTransform();
     }
   });
 
-  $("slice-slider").addEventListener("input", (e) => setSlice(Number(e.target.value)));
-  bindHold("slice-prev", -1, () => state.currentSlice, setSlice);
-  bindHold("slice-next", 1, () => state.currentSlice, setSlice);
-  $("zoom-in").addEventListener("click", () => { state.zoom = Math.min(5, state.zoom * 1.25); applyTransform(); });
-  $("zoom-out").addEventListener("click", () => { state.zoom = Math.max(0.5, state.zoom / 1.25); applyTransform(); });
-  $("zoom-reset").addEventListener("click", () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyTransform(); });
+  function onPointerFinish(e, isCancel) {
+    activePointers.delete(e.pointerId);
+    try { if (viewport.hasPointerCapture(e.pointerId)) viewport.releasePointerCapture(e.pointerId); } catch {}
+    if (activePointers.size < 2) pinchStart = null;
 
-  $("btn-back-home").addEventListener("click", goHome);
-  $("btn-res-home").addEventListener("click", goHome);
+    if (!isCancel && dragStart && dragStart.id === e.pointerId && !wasPinching) {
+      const dist = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
+      if (state.mode === "mark" && !state.reviewMode && dist < 10) {
+        const pt = stagePoint(e);
+        if (pt) handleFilmTap(pt);
+      }
+    }
+    if (activePointers.size === 0) {
+      dragStart = null;
+      wasPinching = false;
+    }
+  }
+  viewport.addEventListener("pointerup", (e) => onPointerFinish(e, false));
+  viewport.addEventListener("pointercancel", (e) => onPointerFinish(e, true));
 
-  $("btn-clear-all").addEventListener("click", () => {
-    if (!Object.keys(state.answers).length) return;
-    if (!confirm("Xóa toàn bộ câu trả lời (ghim, MCQ, bảng kiểm) để làm lại từ đầu?")) return;
-    state.answers = {};
+  function handleFilmTap(pt) {
+    const q = state.questions.find((x) => x.id === state.activeQId);
+    if (!q) return;
+    if (SINGLE_PIN_TYPES.has(q.question_type)) {
+      state.answers[q.id] = { x: pt.x, y: pt.y, z: state.currentSlice };
+    } else if (q.question_type === "multi_pin") {
+      if (!state.answers[q.id] || !Array.isArray(state.answers[q.id].pins)) {
+        state.answers[q.id] = { pins: [] };
+      }
+      state.answers[q.id].pins.push({ x: pt.x, y: pt.y, z: state.currentSlice });
+    } else if (q.question_type === "checklist" && state.activeClPinKey) {
+      if (!state.answers[q.id]) state.answers[q.id] = { selected: {}, pins: {} };
+      if (!state.answers[q.id].pins) state.answers[q.id].pins = {};
+      state.answers[q.id].pins[state.activeClPinKey] = { x: pt.x, y: pt.y, z: state.currentSlice };
+    } else {
+      return;
+    }
     renderQuestions();
     renderOverlay();
-  });
+  }
 
-  $("btn-submit").addEventListener("click", async () => {
-    const unanswered = state.questions.filter((q) => !isAnswered(q)).length;
-    if (unanswered > 0 && !confirm(`Bạn còn ${unanswered} câu chưa hoàn thành. Vẫn nộp bài?`)) return;
-    $("btn-submit").disabled = true;
-    $("submit-err").classList.add("hidden");
+  // ---- SVG DRAWING ----
+  function drawArrowPin(p) {
+    const px = Number(p.x), py = Number(p.y);
+    const angRad = (Number(p.angle ?? -45) * Math.PI) / 180;
+    const len = 10.5;
+    const ex = clamp(px + Math.cos(angRad) * len, 3, 97);
+    const ey = clamp(py + Math.sin(angRad) * len, 3, 97);
+    const sx = px + Math.cos(angRad) * 2.5;
+    const sy = py + Math.sin(angRad) * 2.5;
+    const label = esc(p.label || "");
+    return `
+      <circle cx="${px}" cy="${py}" r="2.6" fill="rgba(245,158,11,0.18)" stroke="#f59e0b" stroke-width="0.85"/>
+      <circle cx="${px}" cy="${py}" r="0.8" fill="#f59e0b"/>
+      <line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#000" stroke-width="1.5" opacity="0.5"/>
+      <line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#f59e0b" stroke-width="0.95"/>
+      ${label ? `<circle cx="${ex}" cy="${ey}" r="2.7" fill="#f59e0b" stroke="#000" stroke-width="0.35"/><text x="${ex}" y="${ey}" fill="#0f172a" font-size="2.8" font-weight="800" text-anchor="middle" dominant-baseline="central">${label}</text>` : ""}
+    `;
+  }
 
-    const { data, error } = await sb.rpc("grade_and_submit_case", {
-      p_student_id: state.studentId,
-      p_student_name: state.studentName,
-      p_case_id: state.activeCase.id,
-      p_answers: state.answers
-    });
-    $("btn-submit").disabled = false;
+  function drawCrosshairPin(x, y, col = "#10b981", label = "") {
+    return `
+      <circle cx="${x}" cy="${y}" r="2.2" fill="${col}38" stroke="${col}" stroke-width="0.78"/>
+      <line x1="${x - 3.6}" y1="${y}" x2="${x + 3.6}" y2="${y}" stroke="${col}" stroke-width="0.58"/>
+      <line x1="${x}" y1="${y - 3.6}" x2="${x}" y2="${y + 3.6}" stroke="${col}" stroke-width="0.58"/>
+      ${label ? `<text x="${x}" y="${Math.max(3, y - 3.4)}" fill="#fff" font-size="2.6" font-weight="800" text-anchor="middle" stroke="#000" stroke-width="0.3" paint-order="stroke">${esc(label)}</text>` : ""}
+    `;
+  }
 
-    if (error) {
-      $("submit-err").textContent = error.message.includes("duplicate") || error.message.includes("unique")
-        ? "MSSV này đã nộp bài cho ca bệnh này rồi."
-        : "Lỗi nộp bài: " + error.message;
-      $("submit-err").classList.remove("hidden");
+  function drawTargetShape(type, ans, z, labelOverride = "") {
+    if (!ans) return "";
+    const bufR = Number(ans.buffer_xy ?? ans.buffer_r ?? 0);
+    if (type === "circle_range" && ans.x !== undefined) {
+      const inR = z >= Number(ans.z_min) && z <= Number(ans.z_max);
+      let out = "";
+      if (bufR > 0) out += `<circle cx="${ans.x}" cy="${ans.y}" r="${Number(ans.r || 6) + bufR}" fill="none" stroke="#f59e0b" stroke-width="0.55" stroke-dasharray="1.8,1.5"/>`;
+      out += `<circle cx="${ans.x}" cy="${ans.y}" r="${ans.r || 6}" fill="${inR ? "rgba(16,185,129,0.22)" : "none"}" stroke="${inR ? "#10b981" : "#94a3b8"}" stroke-width="0.8" ${inR ? "" : 'stroke-dasharray="2,2"'}/>`;
+      if (labelOverride) out += `<text x="${ans.x}" y="${Math.max(3, Number(ans.y) - Number(ans.r || 6) - 1.5)}" fill="#fef08a" font-size="2.7" font-weight="700" text-anchor="middle" stroke="#000" stroke-width="0.25" paint-order="stroke">${esc(labelOverride)}</text>`;
+      return out;
+    }
+    if (type === "box_range" && ans.x_min !== undefined) {
+      const x1 = Number(ans.x_min), x2 = Number(ans.x_max), y1 = Number(ans.y_min), y2 = Number(ans.y_max);
+      const inR = z >= Number(ans.z_min) && z <= Number(ans.z_max);
+      let out = "";
+      if (bufR > 0) out += `<rect x="${x1 - bufR}" y="${y1 - bufR}" width="${Math.max(0, x2 - x1) + bufR * 2}" height="${Math.max(0, y2 - y1) + bufR * 2}" fill="none" stroke="#f59e0b" stroke-width="0.55" stroke-dasharray="1.8,1.5"/>`;
+      out += `<rect x="${x1}" y="${y1}" width="${Math.max(0, x2 - x1)}" height="${Math.max(0, y2 - y1)}" fill="${inR ? "rgba(16,185,129,0.2)" : "none"}" stroke="${inR ? "#10b981" : "#94a3b8"}" stroke-width="0.8" ${inR ? "" : 'stroke-dasharray="2,2"'}/>`;
+      return out;
+    }
+    if (type === "polygon_range" && Array.isArray(ans.points) && ans.points.length >= 3) {
+      const inR = z >= Number(ans.z_min) && z <= Number(ans.z_max);
+      const ptStr = ans.points.map((p) => `${p.x},${p.y}`).join(" ");
+      let out = "";
+      if (bufR > 0) out += `<polygon points="${ptStr}" fill="none" stroke="#f59e0b" stroke-width="${bufR * 2}" stroke-linejoin="round" opacity="0.24"/>`;
+      out += `<polygon points="${ptStr}" fill="${inR ? "rgba(16,185,129,0.22)" : "none"}" stroke="${inR ? "#10b981" : "#94a3b8"}" stroke-width="0.75" ${inR ? "" : 'stroke-dasharray="2,2"'}/>`;
+      return out;
+    }
+    if (type === "keyframe_interp" && Array.isArray(ans.keyframes)) {
+      const sorted = [...ans.keyframes].sort((a, b) => a.z - b.z);
+      let out = "";
+      if (sorted.length >= 2) out += `<polyline points="${sorted.map((k) => `${k.x},${k.y}`).join(" ")}" fill="none" stroke="#f59e0b" stroke-width="0.45" stroke-dasharray="1.4,1.2" opacity="0.7"/>`;
+      sorted.forEach((k) => {
+        if (k.z !== z) out += `<circle cx="${k.x}" cy="${k.y}" r="${k.r}" fill="none" stroke="#94a3b8" stroke-width="0.35" stroke-dasharray="1,1.2" opacity="0.4"/>`;
+      });
+      const ip = interpolateKF(sorted, z);
+      if (ip) {
+        if (bufR > 0) out += `<circle cx="${ip.x}" cy="${ip.y}" r="${ip.r + bufR}" fill="none" stroke="#f59e0b" stroke-width="0.55" stroke-dasharray="1.8,1.5"/>`;
+        out += `<circle cx="${ip.x}" cy="${ip.y}" r="${ip.r}" fill="rgba(16,185,129,0.2)" stroke="${ip.exact ? "#10b981" : "#34d399"}" stroke-width="0.8"/>`;
+      }
+      return out;
+    }
+    return "";
+  }
+
+  function renderOverlay() {
+    const svg = $("ct-overlay");
+    const z = state.currentSlice;
+    let markup = "";
+    let sliderSpec = null;
+
+    if (state.reviewMode && state.lastResult && Array.isArray(state.lastResult.review_items)) {
+      const ri = state.lastResult.review_items.find((x) => String(x.question_id) === String(state.activeQId));
+      if (!ri) { svg.innerHTML = ""; updateSliderIndicators(null); return; }
+      const ad = ri.answer_data || {};
+      const sa = ri.student_answer || {};
+      const opts = ri.options || {};
+      const pinCol = { core: "#10b981", buffer: "#f59e0b", miss: "#ef4444" };
+
+      if (SINGLE_PIN_TYPES.has(ri.question_type)) {
+        markup += drawTargetShape(ri.question_type, ad, z);
+        const dots = [];
+        if (ad.z_min !== undefined) {
+          sliderSpec = { range: [Number(ad.z_min), Number(ad.z_max)], bufZ: Number(ad.buffer_z || 0), dots };
+        } else if (ri.question_type === "keyframe_interp" && Array.isArray(ad.keyframes) && ad.keyframes.length) {
+          const zs = ad.keyframes.map((k) => Number(k.z));
+          sliderSpec = { range: [Math.min(...zs), Math.max(...zs)], bufZ: Number(ad.buffer_z || 0), dots: zs.map((dz) => ({ z: dz, color: "#94a3b8" })) };
+        } else sliderSpec = { dots };
+        if (sa.z !== undefined) {
+          const ev = evalSpatialTarget(sa, ad, ri.question_type);
+          const col = pinCol[ev.level] || "#ef4444";
+          sliderSpec.dots.push({ z: Number(sa.z), color: col });
+          if (Number(sa.z) === z) markup += drawCrosshairPin(Number(sa.x), Number(sa.y), col, "Bạn");
+        }
+      } else if (ri.question_type === "multi_pin") {
+        const targets = Array.isArray(ad.targets) ? ad.targets : [];
+        const pins = Array.isArray(sa.pins) ? sa.pins : [];
+        const match = matchMultiPinsForReview(pins, ad);
+        const bufR = Number(ad.buffer_xy ?? ad.buffer_r ?? 0);
+        targets.forEach((tg, i) => {
+          const merged = { ...tg, buffer_r: bufR };
+          const hit = match.targetHit[i];
+          const lbl = `${tg.label || `#${i + 1}`}${hit === "miss" ? " (sót)" : ""}`;
+          markup += drawTargetShape(tg.shape || "circle_range", merged, z, lbl);
+        });
+        const dots = [];
+        pins.forEach((p, i) => {
+          const col = pinCol[match.pinLevel[i]] || "#ef4444";
+          dots.push({ z: Number(p.z), color: col });
+          if (Number(p.z) === z) markup += drawCrosshairPin(Number(p.x), Number(p.y), col, `${i + 1}`);
+        });
+        sliderSpec = {
+          subRanges: targets.map((tg) => ({ z1: Number(tg.z_min), z2: Number(tg.z_max), color: "rgba(16,185,129,0.7)" })),
+          dots
+        };
+      } else if (ri.question_type === "mcq") {
+        const pins = getMcqPins(opts);
+        pins.filter((p) => Number(p.z) === z).forEach((p) => { markup += drawArrowPin(p); });
+        if (pins.length) sliderSpec = { dots: pins.map((p) => ({ z: Number(p.z), color: "#f59e0b" })) };
+      } else if (ri.question_type === "checklist" && state.reviewClKey) {
+        const tg = ad.pins && ad.pins[state.reviewClKey];
+        const sp = sa.pins && sa.pins[state.reviewClKey];
+        const dots = [];
+        if (tg) {
+          markup += drawTargetShape("circle_range", { ...tg, partial_ratio: ad.partial_ratio }, z, state.reviewClKey);
+          sliderSpec = { range: [Number(tg.z_min), Number(tg.z_max)], bufZ: Number(tg.buffer_z || 0), dots };
+        } else sliderSpec = { dots };
+        if (sp && sp.z !== undefined) {
+          const ev = tg ? evalSpatialTarget(sp, tg, "circle_range") : { level: "miss" };
+          const col = pinCol[ev.level] || "#ef4444";
+          dots.push({ z: Number(sp.z), color: col });
+          if (Number(sp.z) === z) markup += drawCrosshairPin(Number(sp.x), Number(sp.y), col, "Bạn");
+        }
+      }
+
+      svg.innerHTML = markup;
+      updateSliderIndicators(sliderSpec);
       return;
     }
 
-    $("res-score").textContent = `${data.total_score} / ${data.max_score}`;
-    $("res-meta").textContent = `${state.studentName} (${state.studentId}) — ${state.activeCase.title}`;
-    $("res-tbody").innerHTML = (data.details || []).map((d, i) => `
-      <tr>
-        <td>Câu ${i + 1}</td>
-        <td class="${d.is_correct ? "ok" : "bad"}">${d.is_correct ? "Đúng" : (d.earned > 0 ? "Đúng một phần" : "Sai")}</td>
-        <td>${d.earned} / ${d.max_points}</td>
-      </tr>
-    `).join("");
-    showScreen("screen-result");
+    // ---- EXAM / PRACTICE MODE OVERLAY ----
+    const q = state.questions.find((x) => x.id === state.activeQId);
+    if (!q) { svg.innerHTML = ""; updateSliderIndicators(null); return; }
+    const ans = state.answers[q.id];
+    const dots = [];
+
+    if (q.question_type === "mcq") {
+      const pins = getMcqPins(q.options);
+      pins.filter((p) => Number(p.z) === z).forEach((p) => { markup += drawArrowPin(p); });
+      pins.forEach((p) => dots.push({ z: Number(p.z), color: "#f59e0b" }));
+    } else if (SINGLE_PIN_TYPES.has(q.question_type) && ans && ans.z !== undefined) {
+      dots.push({ z: Number(ans.z), color: "#10b981" });
+      if (Number(ans.z) === z) markup += drawCrosshairPin(Number(ans.x), Number(ans.y), "#10b981");
+    } else if (q.question_type === "multi_pin" && ans && Array.isArray(ans.pins)) {
+      ans.pins.forEach((p, i) => {
+        dots.push({ z: Number(p.z), color: "#10b981" });
+        if (Number(p.z) === z) markup += drawCrosshairPin(Number(p.x), Number(p.y), "#10b981", `${i + 1}`);
+      });
+    } else if (q.question_type === "checklist" && ans && ans.pins) {
+      Object.entries(ans.pins).forEach(([k, p]) => {
+        const isAct = k === state.activeClPinKey;
+        dots.push({ z: Number(p.z), color: isAct ? "#38bdf8" : "#10b981" });
+        if (Number(p.z) === z) markup += drawCrosshairPin(Number(p.x), Number(p.y), isAct ? "#38bdf8" : "#10b981", k);
+      });
+    }
+
+    svg.innerHTML = markup;
+    updateSliderIndicators(dots.length ? { dots } : null);
+  }
+
+  // ---- QUESTION SELECTION ----
+  function onSelectQuestion(qId, forceJump = false) {
+    state.activeQId = qId;
+    state.activeClPinKey = null;
+    state.reviewClKey = null;
+
+    if (state.reviewMode && state.lastResult && Array.isArray(state.lastResult.review_items)) {
+      const ri = state.lastResult.review_items.find((x) => String(x.question_id) === String(qId));
+      if (ri) {
+        const opts = ri.options || {};
+        const ad = ri.answer_data || {};
+        const sa = ri.student_answer || {};
+        if (opts.target_window && state.activeCase && (state.activeCase.windows || []).includes(opts.target_window)) {
+          state.currentWin = opts.target_window;
+          renderWinButtons();
+        }
+        let targetZ = null;
+        if (ri.question_type === "mcq") {
+          const ps = getMcqPins(opts);
+          if (ps.length) targetZ = Number(ps[0].z);
+        } else if (ad.z_min !== undefined) targetZ = Number(ad.z_min);
+        else if (ri.question_type === "keyframe_interp" && Array.isArray(ad.keyframes) && ad.keyframes[0]) targetZ = Number(ad.keyframes[0].z);
+        else if (ri.question_type === "multi_pin" && Array.isArray(ad.targets) && ad.targets[0]) targetZ = Number(ad.targets[0].z_min);
+        else if (ri.question_type === "checklist" && ad.pins) {
+          const ks = Object.keys(ad.pins);
+          if (ks.length) { state.reviewClKey = ks[0]; targetZ = Number(ad.pins[ks[0]].z_min); }
+        }
+        if (targetZ === null && sa.z !== undefined) targetZ = Number(sa.z);
+        if (targetZ !== null) setSlice(targetZ);
+      }
+      renderQuestions();
+      renderOverlay();
+      return;
+    }
+
+    const q = state.questions.find((x) => x.id === qId);
+    if (q && q.question_type === "mcq" && q.options) {
+      const shouldJump = forceJump ? Boolean(q.options.auto_jump) : Boolean(q.options.auto_jump);
+      if (shouldJump) {
+        if (q.options.target_window && state.activeCase && (state.activeCase.windows || []).includes(q.options.target_window)) {
+          state.currentWin = q.options.target_window;
+          renderWinButtons();
+        }
+        const ps = getMcqPins(q.options);
+        if (ps.length) setSlice(Number(ps[0].z));
+      }
+    }
+    updateViewerHint();
+    renderQuestions();
+    renderOverlay();
+  }
+
+  // ---- RENDER QUESTIONS (EXAM / PRACTICE & REVIEW) ----
+  function renderQuestions() {
+    if (state.reviewMode && state.lastResult && Array.isArray(state.lastResult.review_items)) {
+      renderReviewQuestions();
+      return;
+    }
+    const doneCnt = state.questions.filter(isQuestionAnswered).length;
+    $("q-progress").textContent = `Đã trả lời ${doneCnt} / ${state.questions.length}`;
+
+    if (!state.questions.length) {
+      $("q-list").innerHTML = '<div class="muted">Ca bệnh này chưa có câu hỏi nào.</div>';
+      return;
+    }
+
+    $("q-list").innerHTML = state.questions.map((q) => {
+      const active = q.id === state.activeQId;
+      const answered = isQuestionAnswered(q);
+      const ans = state.answers[q.id] || {};
+      const opts = q.options || {};
+      let body = "";
+
+      if (SINGLE_PIN_TYPES.has(q.question_type)) {
+        if (ans.z !== undefined) {
+          body += `
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+              <span class="pin-chip">Đã chọn: Lát ${ans.z} (${ans.x}%, ${ans.y}%)
+                <button type="button" data-jump-z="${ans.z}" title="Tới lát">↗</button>
+                <button type="button" data-clear-pin="${esc(q.id)}" title="Xóa">×</button>
+              </span>
+            </div>`;
+        } else {
+          body += `<div class="muted">${active ? "👉 Cuộn tới lát đúng rồi chạm 1 điểm lên phim CT." : "Bấm vào câu này rồi chạm lên phim CT."}</div>`;
+        }
+      } else if (q.question_type === "multi_pin") {
+        const pins = Array.isArray(ans.pins) ? ans.pins : [];
+        const hintCnt = (opts.show_target_count && opts.target_count)
+          ? `<div style="margin-bottom:4px;"><span class="badge badge-review">Gợi ý: cần tìm ${opts.target_count} vị trí</span></div>`
+          : "";
+        body += hintCnt;
+        if (pins.length) {
+          body += pins.map((p, i) => `
+            <span class="pin-chip">#${i + 1}: Lát ${p.z} (${p.x}%, ${p.y}%)
+              <button type="button" data-jump-z="${p.z}" title="Tới lát">↗</button>
+              <button type="button" data-del-mpin="${esc(q.id)}:${i}" title="Xóa">×</button>
+            </span>`).join("");
+        } else {
+          body += `<div class="muted">${active ? "👉 Chạm lần lượt lên từng vị trí cần tìm trên phim CT." : "Bấm vào câu này để đặt các ghim."}</div>`;
+        }
+      } else if (q.question_type === "mcq") {
+        const pins = getMcqPins(opts);
+        const isMulti = Boolean(opts.multiple);
+        if (opts.target_window && !opts.auto_jump) {
+          body += `<div style="margin-bottom:4px;"><span class="badge badge-gray">Gợi ý cửa sổ: ${esc(WIN_LABELS[opts.target_window] || opts.target_window)}</span></div>`;
+        }
+        if (pins.length) {
+          body += `<div style="margin-bottom:6px; display:flex; gap:6px; flex-wrap:wrap;">` +
+            pins.map((p, i) => `<button type="button" class="btn btn-sm btn-warn" data-jump-z="${p.z}">Nhảy tới ghim ${esc(p.label || i + 1)} (Lát ${p.z})</button>`).join("") +
+            `</div>`;
+        }
+        if (isMulti) {
+          body += `<div class="muted" style="margin-bottom:2px;">(Có thể chọn <b>nhiều</b> đáp án đúng)</div>`;
+        }
+        const dispChoices = state.shuffledChoices[q.id] || opts.choices || [];
+        const letters = ["A", "B", "C", "D", "E", "F"];
+        const selMulti = Array.isArray(ans.selected_multiple) ? ans.selected_multiple : [];
+        body += dispChoices.map((ch, i) => {
+          const isSel = isMulti ? selMulti.includes(ch.key) : ans.selected === ch.key;
+          return `
+            <button type="button" class="choice-btn ${isSel ? "selected" : ""}" data-mcq-q="${esc(q.id)}" data-mcq-key="${esc(ch.key)}" data-mcq-multi="${isMulti ? 1 : 0}">
+              <span class="choice-key">${letters[i] || ch.key}</span>
+              <span>${esc(ch.text)}</span>
+            </button>`;
+        }).join("");
+      } else if (q.question_type === "checklist") {
+        const items = Array.isArray(opts.items) ? opts.items : [];
+        const selMap = ans.selected || {};
+        const pinMap = ans.pins || {};
+        body += items.map((it) => {
+          if (!isChecklistItemVisible(it, selMap)) return "";
+          const curVal = selMap[it.key];
+          const req = Array.isArray(it.require_pin_when) ? it.require_pin_when : [];
+          const needsPin = curVal && req.includes(curVal);
+          const curPin = pinMap[it.key];
+          const isPinActive = active && state.activeClPinKey === it.key;
+          const isChild = Boolean(it.show_if && it.show_if.key);
+          const wBadge = (it.weight !== undefined && Number(it.weight) !== 1) ? ` <span class="badge badge-gray">×${it.weight}</span>` : "";
+          return `
+            <div class="cl-card ${isPinActive ? "pin-active" : ""} ${isChild ? "child-item" : ""}">
+              <div style="font-size:13.5px; font-weight:600;">${esc(it.label)}${wBadge}</div>
+              <div class="cl-opt-row">
+                ${(it.choices || []).map((ch) => `
+                  <button type="button" class="cl-opt-btn ${curVal === ch.value ? "selected" : ""}"
+                    data-cl-q="${esc(q.id)}" data-cl-key="${esc(it.key)}" data-cl-val="${esc(ch.value)}">${esc(ch.label)}</button>
+                `).join("")}
+              </div>
+              ${needsPin ? `
+                <div style="margin-top:6px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm ${isPinActive ? "btn-info" : (curPin ? "btn-primary" : "btn-warn")}"
+                    data-cl-arm="${esc(q.id)}:${esc(it.key)}">
+                    ${isPinActive ? "Đang chờ chạm lên phim CT..." : (curPin ? `Đã ghim Lát ${curPin.z} (bấm để ghim lại)` : "Chạm phim để chỉ vị trí bất thường")}
+                  </button>
+                  ${curPin ? `<button type="button" class="btn btn-sm" data-jump-z="${curPin.z}">Xem lát ${curPin.z}</button>` : ""}
+                </div>` : ""}
+            </div>`;
+        }).join("");
+      }
+
+      return `
+        <div class="q-card ${active ? "active" : ""} ${answered ? "answered" : ""}" data-select-q="${esc(q.id)}">
+          <div class="q-head">
+            <div>
+              <span class="badge badge-info" style="background:rgba(56,189,248,0.18); color:#7dd3fc; border-color:rgba(56,189,248,0.4);">Câu ${q.order_index}</span>
+              <span class="badge badge-gray">${esc(TYPE_LABELS[q.question_type] || q.question_type)}</span>
+              ${q.question_type === "mcq" && opts.multiple ? '<span class="badge badge-purple">Chọn nhiều</span>' : ""}
+            </div>
+            <span class="muted" style="font-weight:700; white-space:nowrap;">${q.points} đ</span>
+          </div>
+          <div class="q-prompt">${esc(q.prompt)}</div>
+          ${body}
+        </div>`;
+    }).join("");
+
+    wireQuestionEvents();
+  }
+
+  function renderReviewQuestions() {
+    const items = state.lastResult.review_items || [];
+    $("q-progress").textContent = `${items.length} câu`;
+    $("q-list").innerHTML = items.map((ri) => {
+      const active = String(ri.question_id) === String(state.activeQId);
+      const lvl = ri.match_level || (ri.is_correct ? "core" : "miss");
+      const lb = matchLevelLabel(lvl);
+      const ad = ri.answer_data || {};
+      const sa = ri.student_answer || {};
+      const opts = ri.options || {};
+      let body = "";
+
+      if (SINGLE_PIN_TYPES.has(ri.question_type)) {
+        const zBtns = [];
+        if (ad.z_min !== undefined) zBtns.push(`<button type="button" class="btn btn-sm btn-primary" data-jump-z="${ad.z_min}">Lát đáp án (${ad.z_min}${ad.z_max !== ad.z_min ? "–" + ad.z_max : ""})</button>`);
+        else if (ri.question_type === "keyframe_interp" && Array.isArray(ad.keyframes) && ad.keyframes.length) {
+          const zs = ad.keyframes.map((k) => Number(k.z));
+          zBtns.push(`<button type="button" class="btn btn-sm btn-primary" data-jump-z="${Math.min(...zs)}">Lát khóa đầu (${Math.min(...zs)})</button>`);
+          zBtns.push(`<button type="button" class="btn btn-sm" data-jump-z="${Math.max(...zs)}">Lát khóa cuối (${Math.max(...zs)})</button>`);
+        }
+        if (sa.z !== undefined) zBtns.push(`<button type="button" class="btn btn-sm" data-jump-z="${sa.z}">Lát bạn bấm (${sa.z})</button>`);
+        else zBtns.push('<span class="muted">Bạn chưa chấm điểm câu này.</span>');
+        body += `<div style="display:flex; gap:6px; flex-wrap:wrap;">${zBtns.join("")}</div>`;
+      } else if (ri.question_type === "multi_pin") {
+        const targets = Array.isArray(ad.targets) ? ad.targets : [];
+        const pins = Array.isArray(sa.pins) ? sa.pins : [];
+        const match = matchMultiPinsForReview(pins, ad);
+        body += `<div class="muted" style="margin-bottom:4px;">Bạn đặt ${pins.length} ghim / ${targets.length} mục tiêu chuẩn:</div>`;
+        body += `<div style="display:flex; gap:5px; flex-wrap:wrap;">` +
+          targets.map((tg, i) => `<button type="button" class="btn btn-sm ${match.targetHit[i] === "core" ? "btn-primary" : (match.targetHit[i] === "buffer" ? "btn-warn" : "btn-danger")}" data-jump-z="${tg.z_min}">${esc(tg.label || `#${i + 1}`)} (L${tg.z_min})</button>`).join("") +
+          `</div>`;
+      } else if (ri.question_type === "mcq") {
+        const pins = getMcqPins(opts);
+        if (pins.length) {
+          body += `<div style="margin-bottom:6px; display:flex; gap:6px; flex-wrap:wrap;">` +
+            pins.map((p, i) => `<button type="button" class="btn btn-sm btn-warn" data-jump-z="${p.z}">Ghim ${esc(p.label || i + 1)} (Lát ${p.z})</button>`).join("") + `</div>`;
+        }
+        const isM = Boolean(opts.multiple);
+        const corArr = isM ? (Array.isArray(ad.correct_multiple) ? ad.correct_multiple : []) : (ad.correct ? [ad.correct] : []);
+        const stuArr = isM ? (Array.isArray(sa.selected_multiple) ? sa.selected_multiple : []) : (sa.selected ? [sa.selected] : []);
+        body += (opts.choices || []).map((ch) => {
+          const isCor = corArr.includes(ch.key);
+          const isStu = stuArr.includes(ch.key);
+          const cls = isCor ? "rev-ok" : (isStu ? "rev-bad" : "");
+          const tag = isCor && isStu ? " (Bạn chọn đúng)" : (isCor ? " (Đáp án đúng)" : (isStu ? " (Bạn chọn sai)" : ""));
+          return `
+            <div class="choice-btn ${cls}" style="cursor:default;">
+              <span class="choice-key">${esc(ch.key)}</span>
+              <span>${esc(ch.text)}<b style="font-size:12px;">${tag}</b></span>
+            </div>`;
+        }).join("");
+      } else if (ri.question_type === "checklist") {
+        const itList = Array.isArray(opts.items) ? opts.items : [];
+        const resMap = {};
+        (ri.item_results || []).forEach((ir) => { resMap[ir.key] = ir; });
+        const expMap = ad.expected || {};
+        const stuSel = sa.selected || {};
+        const ansPins = ad.pins || {};
+        const stuPins = sa.pins || {};
+        body += itList.filter((it) => resMap[it.key]).map((it) => {
+          const ir = resMap[it.key];
+          const lblOf = (v) => ((it.choices || []).find((c) => c.value === v) || {}).label || v || "—";
+          const hasPin = Boolean(ansPins[it.key]);
+          const isFocused = active && state.reviewClKey === it.key;
+          const pinNote = ir.pin_level === "core" ? " • Ghim đúng"
+            : ir.pin_level === "buffer" ? " • Ghim vùng đệm"
+            : ir.pin_level === "miss" ? " • Ghim sai/thiếu" : "";
+          return `
+            <div class="cl-card ${isFocused ? "pin-active" : ""}">
+              <div style="display:flex; justify-content:space-between; gap:6px; align-items:start;">
+                <b style="font-size:13px;">${esc(it.label)}</b>
+                <span class="badge ${ir.is_correct ? "badge-practice" : (ir.ratio > 0 ? "badge-warn" : "badge-exam")}">${Math.round((ir.ratio || 0) * 100)}%</span>
+              </div>
+              <div class="muted" style="margin-top:3px;">
+                Bạn chọn: <b style="color:${stuSel[it.key] === expMap[it.key] ? "#6ee7b7" : "#fca5a5"};">${esc(lblOf(stuSel[it.key]))}</b>
+                • Chuẩn: <b style="color:#6ee7b7;">${esc(lblOf(expMap[it.key]))}</b>${pinNote}
+              </div>
+              ${hasPin ? `<div style="margin-top:5px; display:flex; gap:5px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-primary" data-rev-clpin="${esc(ri.question_id)}:${esc(it.key)}:${ansPins[it.key].z_min}">Xem vùng chuẩn (L${ansPins[it.key].z_min})</button>
+                ${stuPins[it.key] ? `<button type="button" class="btn btn-sm" data-rev-clpin="${esc(ri.question_id)}:${esc(it.key)}:${stuPins[it.key].z}">Lát bạn ghim (L${stuPins[it.key].z})</button>` : ""}
+              </div>` : ""}
+            </div>`;
+        }).join("");
+      }
+
+      if (ri.explanation && String(ri.explanation).trim()) {
+        body += `<div class="exp-box"><b>Giải thích:</b> ${esc(ri.explanation)}</div>`;
+      }
+
+      return `
+        <div class="q-card rev-${esc(lvl)} ${active ? "active" : ""}" data-select-q="${esc(ri.question_id)}">
+          <div class="q-head">
+            <div>
+              <span class="badge badge-review">Câu ${ri.order_index}</span>
+              <span class="badge ${lb.cls}">${lb.text}</span>
+            </div>
+            <b style="white-space:nowrap; color:${lvl === "core" ? "#6ee7b7" : (lvl === "miss" || lvl === "unanswered" ? "#fca5a5" : "#fde68a")};">${ri.earned} / ${ri.max_points} đ</b>
+          </div>
+          <div class="q-prompt">${esc(ri.prompt)}</div>
+          ${body}
+        </div>`;
+    }).join("");
+
+    wireQuestionEvents();
+  }
+
+  function wireQuestionEvents() {
+    const qList = $("q-list");
+    qList.querySelectorAll("[data-select-q]").forEach((card) => {
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("button")) return;
+        const qid = card.dataset.selectQ;
+        if (String(state.activeQId) !== String(qid)) onSelectQuestion(qid, false);
+      });
+    });
+    qList.querySelectorAll("[data-jump-z]").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const card = b.closest("[data-select-q]");
+        if (card && String(state.activeQId) !== String(card.dataset.selectQ)) {
+          state.activeQId = card.dataset.selectQ;
+        }
+        setSlice(Number(b.dataset.jumpZ));
+        renderQuestions();
+      });
+    });
+    qList.querySelectorAll("[data-clear-pin]").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        delete state.answers[b.dataset.clearPin];
+        renderQuestions(); renderOverlay();
+      });
+    });
+    qList.querySelectorAll("[data-del-mpin]").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const [qid, idxStr] = b.dataset.delMpin.split(":");
+        if (state.answers[qid] && Array.isArray(state.answers[qid].pins)) {
+          state.answers[qid].pins.splice(Number(idxStr), 1);
+          renderQuestions(); renderOverlay();
+        }
+      });
+    });
+    qList.querySelectorAll("[data-mcq-q]").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const qid = b.dataset.mcqQ;
+        const key = b.dataset.mcqKey;
+        const isM = b.dataset.mcqMulti === "1";
+        state.activeQId = qid;
+        if (isM) {
+          const prev = (state.answers[qid] && Array.isArray(state.answers[qid].selected_multiple))
+            ? state.answers[qid].selected_multiple.slice() : [];
+          const idx = prev.indexOf(key);
+          if (idx === -1) prev.push(key); else prev.splice(idx, 1);
+          state.answers[qid] = { selected_multiple: prev };
+        } else {
+          state.answers[qid] = { selected: key };
+        }
+        renderQuestions(); renderOverlay();
+      });
+    });
+    qList.querySelectorAll("[data-cl-q]").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const qid = b.dataset.clQ, key = b.dataset.clKey, val = b.dataset.clVal;
+        state.activeQId = qid;
+        if (!state.answers[qid]) state.answers[qid] = { selected: {}, pins: {} };
+        if (!state.answers[qid].selected) state.answers[qid].selected = {};
+        if (!state.answers[qid].pins) state.answers[qid].pins = {};
+        state.answers[qid].selected[key] = val;
+
+        const q = state.questions.find((x) => x.id === qid);
+        if (q) {
+          const it = ((q.options && q.options.items) || []).find((x) => x.key === key);
+          const req = (it && Array.isArray(it.require_pin_when)) ? it.require_pin_when : [];
+          if (!req.includes(val)) {
+            delete state.answers[qid].pins[key];
+            if (state.activeClPinKey === key) state.activeClPinKey = null;
+          } else if (!state.answers[qid].pins[key]) {
+            state.activeClPinKey = key;
+            setMode("mark");
+          }
+          pruneChecklistAnswers(q);
+        }
+        updateViewerHint();
+        renderQuestions(); renderOverlay();
+      });
+    });
+    qList.querySelectorAll("[data-cl-arm]").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const [qid, key] = b.dataset.clArm.split(":");
+        state.activeQId = qid;
+        state.activeClPinKey = key;
+        setMode("mark");
+        updateViewerHint();
+        renderQuestions(); renderOverlay();
+      });
+    });
+    qList.querySelectorAll("[data-rev-clpin]").forEach((b) => {
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const [qid, key, zStr] = b.dataset.revClpin.split(":");
+        state.activeQId = qid;
+        state.reviewClKey = key;
+        setSlice(Number(zStr));
+        renderQuestions();
+      });
+    });
+  }
+
+  // ---- SUBMIT & GRADE ----
+  $("btn-submit").addEventListener("click", async () => {
+    if (!state.activeCase || !state.questions.length) return;
+    $("submit-err").classList.add("hidden");
+
+    const unanswered = state.questions.filter((q) => !isQuestionAnswered(q)).length;
+    const missingPins = [];
+    state.questions.forEach((q) => {
+      if (q.question_type === "checklist") {
+        const miss = getMissingChecklistPins(q);
+        if (miss.length) missingPins.push(`Câu ${q.order_index} (${miss.join(", ")})`);
+      }
+    });
+
+    const warns = [];
+    if (unanswered > 0) warns.push(`• Còn ${unanswered} câu chưa trả lời.`);
+    if (missingPins.length) warns.push(`• Thiếu ghim vị trí bất thường ở: ${missingPins.join("; ")}.`);
+    const isPractice = state.activeCase.exam_mode === "practice";
+    const promptMsg = (warns.length ? warns.join("\n") + "\n\n" : "") +
+      (isPractice ? "Nộp bài luyện tập để xem điểm?" : "Xác nhận nộp bài? Ở chế độ Thi thật, mỗi MSSV chỉ được nộp 1 lần.");
+    if (!confirm(promptMsg)) return;
+
+    const btn = $("btn-submit");
+    btn.disabled = true;
+    btn.textContent = "Đang chấm điểm...";
+
+    try {
+      const { data, error } = await sb.rpc("grade_and_submit_case", {
+        p_student_id: state.studentId,
+        p_student_name: state.studentName,
+        p_case_id: state.activeCase.id,
+        p_answers: state.answers
+      });
+      if (error) {
+        const raw = String(error.message || "");
+        if (error.code === "23505" || /duplicate_submission/i.test(raw)) {
+          $("submit-err").textContent = "MSSV này đã nộp bài cho ca Thi thật này rồi. Nếu cần thi lại, vui lòng liên hệ giảng viên xóa bài nộp cũ.";
+        } else {
+          $("submit-err").textContent = "Lỗi nộp bài: " + raw;
+        }
+        $("submit-err").classList.remove("hidden");
+        return;
+      }
+
+      state.lastResult = data;
+      renderResultView(data);
+      showView("result");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Nộp bài & Chấm điểm";
+    }
   });
 
+  function renderResultView(res) {
+    const pct = res.max_score > 0 ? Math.round((Number(res.total_score) / Number(res.max_score)) * 100) : 0;
+    const barCol = pct >= 75 ? "var(--accent)" : pct >= 45 ? "var(--warn)" : "var(--danger)";
+    $("res-mode-badge").innerHTML = res.is_practice
+      ? `<span class="badge badge-practice">Luyện tập — Lần #${res.attempt_no || 1}</span>`
+      : '<span class="badge badge-exam">Thi thật</span>';
+    $("res-student-info").textContent = `${state.studentName} (${state.studentId}) — ${state.activeCase ? state.activeCase.title : ""}`;
+    $("res-score-big").textContent = `${res.total_score} / ${res.max_score}`;
+    $("res-score-big").style.color = barCol;
+    $("res-score-pct").textContent = `${pct}% điểm tối đa`;
+    $("res-bar").style.width = pct + "%";
+    $("res-bar").style.background = barCol;
+
+    const details = Array.isArray(res.details) ? res.details : [];
+    let coreCnt = 0, partCnt = 0, missCnt = 0, blankCnt = 0;
+    details.forEach((d) => {
+      if (d.match_level === "core" || d.is_correct) coreCnt++;
+      else if (d.match_level === "buffer" || d.match_level === "partial") partCnt++;
+      else if (d.match_level === "unanswered") blankCnt++;
+      else missCnt++;
+    });
+    $("res-counts").innerHTML = `
+      <span class="badge badge-practice">Đúng hoàn toàn: ${coreCnt}</span>
+      <span class="badge badge-warn">Một phần / vùng đệm: ${partCnt}</span>
+      <span class="badge badge-exam">Chưa đúng: ${missCnt}</span>
+      <span class="badge badge-gray">Bỏ trống: ${blankCnt}</span>
+    `;
+
+    const canReview = Boolean(res.show_review && Array.isArray(res.review_items) && res.review_items.length);
+    $("res-btn-review").classList.toggle("hidden", !canReview);
+    $("res-btn-retry").classList.toggle("hidden", !res.is_practice);
+
+    if (canReview) {
+      $("res-review-notice").className = "msg-info";
+      $("res-review-notice").textContent = 'Ca bệnh này cho phép xem lại đáp án. Bấm "Xem lại đáp án & giải thích trên phim" để đối chiếu vị trí của bạn với vùng chuẩn.';
+    } else {
+      $("res-review-notice").className = "msg-warn";
+      $("res-review-notice").textContent = "Giảng viên hiện tắt chế độ hiển thị đáp án & giải thích cho ca bệnh này.";
+    }
+
+    $("res-details-list").innerHTML = details.map((d, i) => {
+      const lb = matchLevelLabel(d.match_level || (d.is_correct ? "core" : "miss"));
+      return `
+        <div class="res-row">
+          <div><b>Câu ${d.order_index || i + 1}</b> <span class="badge badge-gray">${esc(TYPE_LABELS[d.question_type] || d.question_type)}</span> <span class="badge ${lb.cls}">${lb.text}</span></div>
+          <b>${d.earned} / ${d.max_points} đ</b>
+        </div>`;
+    }).join("") || '<div class="muted">Không có chi tiết điểm.</div>';
+  }
+
+  $("res-btn-review").addEventListener("click", () => {
+    if (!state.lastResult || !Array.isArray(state.lastResult.review_items) || !state.lastResult.review_items.length) return;
+    state.reviewMode = true;
+    state.activeQId = state.lastResult.review_items[0].question_id;
+    syncReviewChrome();
+    onSelectQuestion(state.activeQId, true);
+    showView("viewer");
+  });
+
+  // Boot
   loadCases();
 })();
 </script>
